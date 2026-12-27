@@ -1,0 +1,14 @@
+{
+  "name": "am-i-routed",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "air": "node air.js"
+  },
+  "dependencies": {
+    "lmfpd-data": "0.0.1798362275455",
+    "lmfpd-sdk": "0.4.0"
+  }
+}

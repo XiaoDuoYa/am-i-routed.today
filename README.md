@@ -1,0 +1,35 @@
+# Am I Routed Today?
+
+A local Dubias fingerprint probe for Codex and an opt-in community dashboard.
+Private development preview. No hosted service is required.
+
+## Run locally
+
+Use Node.js 24+ and npm on macOS or Linux.
+
+    npm ci --ignore-scripts
+    npm test
+    npm start
+
+Open http://127.0.0.1:8787/ for real local data or http://127.0.0.1:8787/?demo for a deterministic illustration. The demo never submits reports. The live dashboard refreshes every minute and shows completed 15-minute windows. Without reports it has no model verdict. HOST, PORT and DB configure the address and SQLite file. Keep the default loopback binding for development.
+
+## Connect a local Codex client
+
+1. Run `node air.js setup gpt-6.3-astra`. This writes a target and a random installation key under ~/.am-i-routed. It prints the exact registration command and hook snippet for this checkout. Keep the checkout in place.
+2. Run the printed `codex mcp add` command. For manual use, ask Codex to call air_challenge with reason manual, select the requested integers directly and pass them with the challenge ID to air_score in the same MCP session.
+3. Optional automation costs Codex quota. Merge the printed SessionStart entry into ~/.codex/hooks.json, preserving any existing hooks. Review and trust it in /hooks and open a fresh chat. Use /compact for a second check. The hook requests one subagent for startup or compact when delegation is allowed. A mismatch requests two follow-ups. Review tool activity to verify execution. Hook context is advisory. It cannot force sampling or pause work. Different hosts may restrict delegation or hooks.
+4. Run `node air.js history` for the last 30 results. The local JSONL history contains no challenge answers. Rerun setup if you change your requested model. The target is configured manually.
+5. Remove the hook entry and run `codex mcp remove air` to disconnect. Local settings and history stay under ~/.am-i-routed until you remove them.
+
+## Telemetry and privacy
+
+Off by default. To opt into a local dashboard, run `node air.js telemetry http://127.0.0.1:8787`. Use `node air.js telemetry off` to stop. An HTTPS origin may be substituted for a trusted server. Disabling does not retract prior records. AIR_HOME overrides the settings directory.
+
+Only ranked startup/compact samples are eligible. A submission includes the configured target, top prediction, trigger, reference build time and a per-install tag that rotates at UTC midnight. The server assigns the time bucket and keeps the first result per tag, bucket and target. Manual checks and retries stay local. Numeric replies pass through Codex and its tool transcript and may be retained there. This server receives no number lists, prompts, repository files or credentials. The network endpoint can see IP addresses. This app uses peer addresses only for in-memory throttling. Check proxy logs separately.
+
+## Interpretation and release limits
+
+- [Dubias](https://github.com/Ikaleio/dubias) SDK and reference data are pinned via npm. One challenge provides a partial ranking without calibrated confidence. The CLI uses local reference data. A subagent may take a different route from its parent. A mismatch cannot establish identity, routing, or performance degradation.
+- Automatic reports are voluntary and unauthenticated. They count checks, not people. Reasons are client-declared. The service rejects unknown fields, incompatible banks, and manual or retry reasons. A minimum of 20 checks and a 90% match threshold are UI heuristics. Counts can be manipulated. Review edge rate limiting, ingestion abuse, retention and reverse proxy settings before exposing the service publicly. Use one persistent SQLite instance.
+- Reset announcements are fetched every 15 minutes from [Codex Resets](https://codex-resets.com/api/docs). Missing data leaves the previous cache intact. Each event excludes its own 15-minute interval and compares the hour on each side. Only windows with at least 20 observations on each side get a delta. Different cohorts may contribute before and after. The announcement time is not an account-specific reset timestamp.
+- The tests use a synthetic numeric fixture and an isolated local server. No live model, account or deployment is exercised.
