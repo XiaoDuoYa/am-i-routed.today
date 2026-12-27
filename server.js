@@ -1,4 +1,11 @@
-import { cardRoute, snapshotRead, snapshotInsert } from "./cards.js";
+import {
+  cardRoute,
+  snapshotRead,
+  snapshotInsert,
+  familyInsert,
+  familyRead,
+  seriesSQL,
+} from "./cards.js";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
@@ -76,7 +83,9 @@ export function report(db, target, time = Date.now()) {
     .all();
   const manual = db
     .prepare(
-      "SELECT bucket, count(*) n,sum(prediction=target) hits FROM manual_checks WHERE target=? AND bucket>=? GROUP BY bucket",
+      "SELECT bucket, count(*) n,sum(" +
+        seriesSQL +
+        ") hits FROM manual_checks WHERE target=? AND bucket>=? GROUP BY bucket",
     )
     .all(target, now - 8 * 86400000);
   const reports = db
@@ -135,9 +144,9 @@ export function app(db) {
         );
       }
       const now = Math.floor(Date.now() / step) * step;
-      const getStats = (target, hours, stamp) => {
+      const getStats = (target, hours, stamp, familyMode) => {
         if (stamp <= now && stamp >= now - step)
-          db.prepare(snapshotInsert).run(
+          db.prepare(familyMode ? familyInsert : snapshotInsert).run(
             target,
             hours,
             stamp,
@@ -145,7 +154,9 @@ export function app(db) {
             stamp - hours * 3600000,
             stamp,
           );
-        return db.prepare(snapshotRead).get(target, hours, stamp);
+        return db
+          .prepare(familyMode ? familyRead : snapshotRead)
+          .get(target, hours, stamp);
       };
       if (url.pathname.startsWith("/s/")) {
         const origin = "http://" + (req.headers.host || "localhost");

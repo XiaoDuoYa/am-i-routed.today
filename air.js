@@ -1,6 +1,7 @@
 import { randomBytes, createHmac, randomUUID } from "node:crypto";
 import {
   mkdirSync,
+  unlinkSync,
   lstatSync,
   renameSync,
   existsSync,
@@ -13,7 +14,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 import { generateChallenges } from "lmfpd-sdk";
-import { offline, bank, models } from "./detector.js";
+import { offline, bank, models, scoreRound } from "./detector.js";
 
 const home = process.env.AIR_HOME || join(homedir(), ".am-i-routed");
 const config = join(home, "settings.json"),
@@ -58,7 +59,7 @@ const rules = [
   startMarker,
   "### Am I Routed (optional)",
   "Only in the main conversation, before the first task of a new chat or when resuming after a clearly indicated context compaction, try one Air MCP check per event. Skip if already checked, an Air SessionStart instruction is present, monitoring is being configured or removed, the user opts out, or Air is unavailable. Never repeat on ordinary turns or block the task on failure.",
-  'Call air_challenge with reason "startup" for a new chat or "compact" after compaction. If delegation is allowed, have one fresh inherited-model subagent perform both calls instead, without sharing task context. The answering model selects the integers itself without generators and submits only the returned id and its numbers as reply to air_score. Never send user data. Automatic summaries follow the local telemetry setting. Mention mismatches briefly as fingerprint estimates, identifying the sampled agent. For explicit on-demand checks use "manual" only.',
+  'Call air_challenge with reason "startup" for a new chat or "compact" after compaction. If delegation is allowed, have one fresh inherited-model subagent perform both calls instead, without sharing task context. The answering model selects the integers itself without generators and submits only the returned id and its numbers as reply to air_score. Never send user data. Automatic summaries follow the local telemetry setting. When air_score returns next, answer next.task independently and call air_score again using next.id until final (three answers total). Never start another challenge for this batch. All Astra versions count as a match. Mention final mismatches briefly as fingerprint estimates, identifying the sampled agent. For explicit on-demand checks use "manual" only.',
   endMarker,
 ].join("\n");
 function configureRules(enable) {
@@ -147,20 +148,29 @@ if (cmd === "challenge") {
   }
   if (!/^[0-9,，\s]+$/.test(text)) throw Error("Only integer replies accepted");
   const detector = await offline();
-  const out = detector.analyze([
+  const samples = [
+    ...(job.samples || []),
     { text: text.replaceAll("，", ","), expected_count: job.expected_count },
-  ]);
-  const prediction = out.prediction || null;
+  ];
   const result = {
-    target: job.target,
-    prediction,
-    ranking: !prediction
-      ? "inconclusive"
-      : prediction === job.target
-        ? "match"
-        : "mismatch",
+    ...scoreRound(detector, job.target, samples),
     telemetry: "skipped",
   };
+  unlinkSync(jobFile);
+  if (result.ranking === "pending") {
+    const { prompt, expected_count } = generateChallenges(1)[0];
+    writeFileSync(
+      jobFile,
+      JSON.stringify({ ...job, samples, expected_count }),
+      { flag: "wx", mode: 0o600 },
+    );
+    result.next = {
+      task: prompt,
+      instruction:
+        "Answer independently and run score again with the same options. Do not restart challenge.",
+    };
+  }
+  const prediction = result.prediction;
   if (arg === "--share-once" && prediction) {
     const endpoint = endpointFor(process.argv[4]);
     result.telemetry = await send(
@@ -259,7 +269,7 @@ if (cmd === "challenge") {
     !event.agent_id &&
     !event.agent_type
   ) {
-    const instruction = `Am I Routed optional check. If delegation is authorized and available, before starting or continuing work, spawn one fresh subagent with the inherited model, without carrying over unrelated context. Have it call air_challenge(reason="${event.source}"), answer the numeric challenge itself without any generators, and transmit its own answer as the reply to air_score with the returned id. Only return the short result. If the initial ranking is a mismatch, ask the same subagent to run two independent additional challenges with reason="retry" and report all three rankings. Never nest checks. Warn about a mismatch as a subagent observation, not proof of routing. Continue the original request even if unavailable. If delegation is unavailable skip the check. Do not send user content.`;
+    const instruction = `Am I Routed optional check. If delegation is authorized and available, before starting or continuing work, spawn one fresh subagent with the inherited model, without carrying over unrelated context. Have it call air_challenge(reason="${event.source}"), answer the numeric challenge itself without any generators, and transmit its own answer as the reply to air_score with the returned id. Only return the short result. If air_score returns next, have the same agent answer next.task independently and submit via air_score with next.id until final (three answers total). Only report the final family result. Never nest checks. Warn about a mismatch as a subagent observation, not proof of routing. Continue the original request even if unavailable. If delegation is unavailable skip the check. Do not send user content.`;
     print({
       hookSpecificOutput: {
         hookEventName: "SessionStart",
@@ -329,7 +339,7 @@ const tools = [
   {
     name: "air_score",
     description:
-      "Submit only the numbers you selected directly. Local ranking only for manual and retry. Never submit other content.",
+      "Submit only the numbers you selected directly. If next is returned, answer next.task yourself and repeat air_score with next.id until final. Manual and retry stay local. Never submit other content.",
     inputSchema: {
       type: "object",
       properties: { id: { type: "string" }, reply: { type: "string" } },
@@ -374,23 +384,37 @@ async function serve() {
       throw Error("Expected only numbers and separators");
     active.delete(a.id);
     detector ??= await offline();
-    const out = detector.analyze([
+    const { reason, s } = job;
+    const samples = [
+      ...(job.samples || []),
       {
         expected_count: job.expected_count,
         text: a.reply.replaceAll("，", ","),
       },
-    ]);
-    const { reason, s } = job;
+    ];
+    const final = scoreRound(detector, s.target, samples);
+    if (final.ranking === "pending") {
+      const id = randomUUID(),
+        challenge = generateChallenges(1)[0];
+      active.set(id, {
+        ...job,
+        samples,
+        expected_count: challenge.expected_count,
+      });
+      return {
+        ...final,
+        next: {
+          id,
+          task: challenge.prompt,
+          instruction:
+            "Answer independently, call air_score with this new id and reply. Do not call air_challenge.",
+        },
+      };
+    }
     const result = {
       time: new Date().toISOString(),
       reason,
-      target: s.target,
-      prediction: out.prediction || null,
-      ranking: out.prediction
-        ? out.prediction === s.target
-          ? "match"
-          : "mismatch"
-        : "inconclusive",
+      ...final,
       version: bank.built_at,
     };
     appendFileSync(log, JSON.stringify(result) + "\n", { mode: 0o600 });

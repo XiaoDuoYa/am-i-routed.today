@@ -103,7 +103,19 @@ test("MCP handshake, offline scoring, consent, local-only retries and ingestion"
   ).join(",");
   async function run(reason) {
     const job = await call("air_challenge", { reason });
-    return call("air_score", { id: job.id, reply });
+    let res = await call("air_score", { id: job.id, reply });
+    for (let i = 1; i < 3; i++) {
+      assert.equal(res.ranking, "pending");
+      assert.equal(res.telemetry, "skipped");
+      const numbers = reply.split(",");
+      res = await call("air_score", {
+        id: res.next.id,
+        reply: numbers.slice(i).concat(numbers.slice(0, i)).join(","),
+      });
+    }
+    assert.equal(res.samples, 3);
+    assert.equal(typeof res.confidence, "number");
+    return res;
   }
   assert.equal((await run("startup")).telemetry, "skipped");
   assert.match(cli(["setup", target, "--telemetry", origin]), /api\/report/);
@@ -281,4 +293,32 @@ test("self-report fallback, automatic priority and small sample thresholds", () 
     0,
   );
   db.close();
+});
+
+import {scoreRound} from "./detector.js";
+import {familyInsert,familyRead} from "./cards.js";
+test("Astra versions match immediately; cross-series results only count after joint scoring",()=>{
+ const sample=[{}, {}, {}];
+ const mock=prediction=>({analyze(xs){return {prediction,used_outputs:xs.length,probability_status:"reference_calibrated",probability:0.87}}});
+ for(const id of ["gpt-6-astra","gpt-6.2-astra",target]){
+  const res=scoreRound(mock(id),target,sample.slice(0,1));
+  assert.equal(res.ranking,"match");
+  assert.equal(res.exact,id===target);
+  assert.equal(res.confidence,null);
+ }
+ assert.equal(scoreRound(mock("gpt-6-luna"),target,[{}]).ranking,"pending");
+ assert.equal(scoreRound(mock(target),target,[{},{}]).ranking,"pending");
+ assert.equal(scoreRound(mock("gpt-6-luna"),target,sample).ranking,"mismatch");
+ assert.equal(scoreRound(mock("gpt-6-astra"),target,sample).confidence,0.87);
+ assert.equal(scoreRound(mock("gpt-6-astra"),target,sample).ranking,"match");
+ assert.equal(scoreRound({analyze:()=>({used_outputs:2})},target,sample).ranking,"inconclusive");
+});
+test("family snapshots count same-series versions separately from Luna",()=>{
+ const db=database(), stamp=1798383600000;
+ for(const [i,prediction] of [target,"gpt-6.2-astra","gpt-6-astra","gpt-5.6-luna"].entries()){
+  ingest(db,{...row,prediction,client:String(i).repeat(32)},stamp-step);
+ }
+ db.prepare(familyInsert).run(target,24,stamp,target,stamp-86400000,stamp);
+ const r=db.prepare(familyRead).get(target,24,stamp);
+ assert.equal(r.n,4);assert.equal(r.hits,3);db.close()
 });

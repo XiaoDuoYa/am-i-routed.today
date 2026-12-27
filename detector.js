@@ -23,3 +23,34 @@ export async function offline() {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+import { sameSeries } from "./public/shared.js";
+export function scoreRound(detector, target, samples) {
+  const n = samples.length;
+  if (n < 1 || n > 3) throw Error("Expected one to three samples");
+  const analysis = detector.analyze(samples);
+  const valid = analysis.used_outputs === n;
+  const prediction = valid ? analysis.prediction || null : null;
+  const more =
+    valid &&
+    (n === 2 || (n === 1 && prediction && !sameSeries(target, prediction)));
+  if (more) return { ranking: "pending", samples: n, telemetry: "skipped" };
+  const calibrated =
+    n === 3 &&
+    prediction &&
+    analysis.probability_status === "reference_calibrated" &&
+    Number.isFinite(analysis.probability);
+  return {
+    target,
+    prediction,
+    samples: n,
+    ranking: !prediction
+      ? "inconclusive"
+      : sameSeries(target, prediction)
+        ? "match"
+        : "mismatch",
+    exact: prediction ? prediction === target : null,
+    confidence: calibrated ? analysis.probability : null,
+    confidenceScope: calibrated ? "top model within reference bank" : null,
+  };
+}

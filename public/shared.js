@@ -51,6 +51,7 @@ export function shareInfo(
   match,
   reports = 0,
   legacy = false,
+  familyMode = true,
 ) {
   const zh = lang === "zh",
     demo = mode !== "live",
@@ -80,7 +81,7 @@ export function shareInfo(
     .replace(/-([a-z])/g, (_, x) => " " + x.toUpperCase());
   const url =
     origin +
-    (legacy ? "/s/v3/" : "/s/v4/") +
+    (legacy ? "/s/v3/" : familyMode ? "/s/v5/" : "/s/v4/") +
     [lang, target, hours, stamp, mode].join("/");
   const label = demo ? (zh ? "【演示数据】" : "[DEMO] ") : "";
   const rate = n ? match.toFixed(1) + "%" : "—";
@@ -91,8 +92,8 @@ export function shareInfo(
       : `${reports} user report${reports === 1 ? "" : "s"} of no routing over ${hours}h. No automated checks. Small sample.`
     : (small ? (zh ? "样本较少 · " : "Small sample · ") : "") +
       (zh
-        ? `过去 ${hours} 小时，社区检测 ${count} 次，指纹匹配率 ${rate}。`
-        : `${count} community check${n === 1 ? "" : "s"} over ${hours}h · ${rate} fingerprint match.`);
+        ? `过去 ${hours} 小时，社区检测 ${count} 次，${familyMode ? "家族" : "指纹"}匹配率 ${rate}。`
+        : `${count} community check${n === 1 ? "" : "s"} over ${hours}h · ${rate} ${familyMode ? "family" : "fingerprint"} match.`);
   const lead = label + model + " · " + title;
   const tease = (
     zh
@@ -138,6 +139,7 @@ export function shareInfo(
   }
   return {
     state,
+    familyMode,
     self,
     small,
     reports,
@@ -156,4 +158,11 @@ export function shareInfo(
     mode,
     target,
   };
+}
+
+export function series(id) {
+  return /^gpt-\d+(?:\.\d+)?-(astra|luna|sol|terra)$/.exec(id)?.[1] ?? id;
+}
+export function sameSeries(a, b) {
+  return series(a) === series(b);
 }

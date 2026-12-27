@@ -123,13 +123,15 @@ async function handle(req, env, ctx) {
       },
     });
   }
-  async function getStats(target, hours, stamp) {
+  async function getStats(target, hours, stamp, familyMode) {
     const key = [target, hours, stamp];
-    const read = env.DB.prepare(snapshotRead).bind(...key);
+    const read = env.DB.prepare(familyMode ? familyRead : snapshotRead).bind(
+      ...key,
+    );
     const existing = await read.first();
     if (existing || stamp < now - step || stamp > now) return existing;
     const [, result] = await env.DB.batch([
-      env.DB.prepare(snapshotInsert).bind(
+      env.DB.prepare(familyMode ? familyInsert : snapshotInsert).bind(
         ...key,
         target,
         stamp - hours * 3600000,
@@ -167,7 +169,7 @@ async function handle(req, env, ctx) {
       url.origin +
       "/api/status?target=" +
       encodeURIComponent(target) +
-      "&v=4&b=" +
+      "&v=5&b=" +
       now;
     const cached = await caches.default.match(key);
     if (cached) return cached;
@@ -178,7 +180,9 @@ async function handle(req, env, ctx) {
       ).bind(target, now - 8 * 86400000, now),
       env.DB.prepare("SELECT * FROM resets ORDER BY time DESC LIMIT 12"),
       env.DB.prepare(
-        "SELECT bucket,count(*) n,sum(prediction=target) hits FROM manual_checks WHERE target=? AND bucket>=? GROUP BY bucket",
+        "SELECT bucket,count(*) n,sum(" +
+          seriesSQL +
+          ") hits FROM manual_checks WHERE target=? AND bucket>=? GROUP BY bucket",
       ).bind(target, now - 8 * 86400000),
       env.DB.prepare(
         "SELECT bucket FROM self_reports WHERE target=? AND unrouted=1 AND bucket>? AND bucket<=?",

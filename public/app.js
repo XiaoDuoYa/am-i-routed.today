@@ -1,4 +1,10 @@
-import { targets, sampleData, shareInfo } from "./shared.js";
+import {
+  targets,
+  sampleData,
+  shareInfo,
+  series,
+  sameSeries,
+} from "./shared.js";
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search),
   demo = params.has("demo"),
@@ -68,8 +74,15 @@ function stats(start, end) {
       counts[r.prediction] = (counts[r.prediction] || 0) + r.n;
       n += r.n;
     }
-  const match = n ? ((counts[target] || 0) / n) * 100 : null;
-  return { counts, n, match, miss: n ? 100 - match : null };
+  const families = {};
+  let matched = 0;
+  for (const [id, count] of Object.entries(counts)) {
+    const key = series(id);
+    families[key] = (families[key] || 0) + count;
+    if (sameSeries(target, id)) matched += count;
+  }
+  const match = n ? (matched / n) * 100 : null;
+  return { counts, families, matched, n, match, miss: n ? 100 - match : null };
 }
 function chart(start, end) {
   const bins = hours === 6 ? 24 : hours === 24 ? 48 : 56,
@@ -121,7 +134,7 @@ function chart(start, end) {
     body += `<path d="M${X} 13V${B}" stroke="#ed8439" stroke-width="2" stroke-dasharray="4 4"/><rect x="${X - 6}" y="4" width="12" height="12" transform="rotate(45 ${X} 10)" fill="#ffa65b" stroke="#28221d"/>`;
   }
   const plot = $(".plot");
-  plot.innerHTML = `<svg role="img" aria-label="${t("Mismatch rate", "不匹配率")}">${body}</svg><output hidden></output>`;
+  plot.innerHTML = `<svg role="img" aria-label="${t("Family mismatch rate", "跨家族比例")}">${body}</svg><output hidden></output>`;
   plot.onpointermove = (e) => {
     const idx = Math.max(
       0,
@@ -146,8 +159,8 @@ function events() {
     t("Reset watch", "重置观察") +
     '</h2><a class="link" href="https://codex-resets.com">Codex Resets ↗</a></div><div class="sub">' +
     t(
-      "Mismatch rates one hour before and after each announcement · local time",
-      "对比公告前后各一小时的不匹配率 · 本地时间",
+      "Family mismatch rates one hour before and after each announcement · local time",
+      "对比公告前后各一小时的跨家族比例 · 本地时间",
     ) +
     "</div>" +
     (data.resets
@@ -183,8 +196,8 @@ function overview() {
   );
   const submissions = manual.reduce((sum, r) => sum + r.n, 0);
   const hits = manual.reduce((sum, r) => sum + r.hits, 0);
-  const mismatches = s.n - (s.counts[target] || 0);
-  const groups = Object.entries(s.counts).sort((a, b) => b[1] - a[1]);
+  const mismatches = s.n - s.matched;
+  const groups = Object.entries(s.families).sort((a, b) => b[1] - a[1]);
   const list = groups.slice(0, 3);
   if (groups.length > 3)
     list.push([
@@ -201,25 +214,28 @@ function overview() {
 <span class="psst"></span></button>
 <div class="hero-copy"><div class="kicker">${t("Are " + name(target) + " users being rerouted?", "大家的 " + name(target) + " 今天降智了吗？")}</div>
 <h1><span>${title}</span></h1>
-<p>${info.small ? info.summary : ok ? t(`In the last ${windowLabel}, <b>${pct(s.match)}</b> of community checks matched the expected fingerprint.`, `过去 ${windowLabel}，社区指纹匹配率为 <b>${pct(s.match)}</b>。`) : t("Waiting for the first check.", "等第一条检测结果。")}</p>
+<p>${info.small ? info.summary : ok ? t(`In the last ${windowLabel}, <b>${pct(s.match)}</b> of community checks matched the target family.`, `过去 ${windowLabel}，家族匹配率为 <b>${pct(s.match)}</b>。`) : t("Waiting for the first check.", "等第一条检测结果。")}</p>
 <button class="outline" id="share">${t("Share this ↗", "分享这一刻 ↗")}</button></div>
 </div>
 <div class="figures">
 <div><span>${t("Automatic checks", "自动检测")}</span><b>${fmt(s.n)} <em>${t("checks", "次")}</em></b></div>
-<div><span>${t("Unmatched fingerprints", "指纹不匹配")}</span><b>${fmt(mismatches)} <em>${t("checks", "次")}</em></b></div>
+<div><span>${t("Other families", "跨家族")}</span><b>${fmt(mismatches)} <em>${t("checks", "次")}</em></b></div>
 <a href="#resets"><span>${t("Last reset announcement", "最近一次重置公告")} ↗</span><b>${ago == null ? "—" : ago === 0 ? t("Just now", "刚刚") : ago + " <em>" + t(ago === 1 ? "hour ago" : "hours ago", "小时前") + "</em>"}</b></a>
 </div>
 ${demo ? "" : `<div class="manual-line"><div><strong>${t("Manual checks", "手动检测")} · ${fmt(submissions)}</strong> ${submissions ? t(fmt(hits) + " matched", fmt(hits) + " 次匹配") : ""}<small>${t("Opt-in only. Counted separately from the automatic verdict.", "仅统计自愿分享的手测，不影响上方自动检测结论。")}</small></div><button id="contribute">${t("Join in ↗", "参与检测 ↗")}</button></div>`}
 <div class="line heading"><h2>${t("How’s everyone doing?", "大伙儿最近怎么样？")}</h2><div class="segments">${[6, 24, 168].map((h) => `<button class="${h === hours ? "active" : ""}" data-h="${h}">${h === 168 ? "7D" : h + "H"}</button>`).join("")}</div></div>
- <div class="grid"><section><h2>${t("Mismatch rate", "不匹配率")}</h2>
+ <div class="grid"><section><h2>${t("Family mismatch rate", "跨家族比例")}</h2>
  <div class="big">${pct(s.miss)}<small>${t("period average", "时段平均")}</small></div><div class="plot">${s.n ? "" : empty}</div>
- <div class="row legend"><span><b style="color:#237867">━</b>${t("Fingerprint mismatch", "指纹不匹配")}</span><span><b style="color:#ed8439">◆</b>${t("Reset announcement", "重置公告")}</span></div></section>
- <section><h2><i>◫</i>${t("Fingerprint mix", "指纹分布")}</h2><div class="sub">${t("Top matches across", "共")} ${fmt(s.n)} ${t("checks", "次检测的首位匹配")}</div>
- ${list.map(([id, n], i) => `<div class="line model"><span><span class="dot" style="background:${colors[i]}"></span>${name(id)}</span><strong>${pct((n / s.n) * 100)}</strong></div><div class="bar"><div style="background:${colors[i]};width:${(n / s.n) * 100}%"></div></div>`).join("") || empty}
+ <div class="row legend"><span><b style="color:#237867">━</b>${t("Family mismatch", "跨家族")}</span><span><b style="color:#ed8439">◆</b>${t("Reset announcement", "重置公告")}</span></div></section>
+ <section><h2><i>◫</i>${t("Model families", "家族分布")}</h2><div class="sub">${t("Top matches across", "共")} ${fmt(s.n)} ${t("checks", "次检测的首位匹配")}</div>
+ ${list.map(([id, n], i) => `<div class="line model"><span><span class="dot" style="background:${colors[i]}"></span>${name(id).replace(/^./, (c) => c.toUpperCase())}</span><strong>${pct((n / s.n) * 100)}</strong></div><div class="bar"><div style="background:${colors[i]};width:${(n / s.n) * 100}%"></div></div>`).join("") || empty}
  <div class="divider"><a class="link" href="#method">${t("How fingerprints work →", "了解指纹识别 →")}</a></div></section></div>${events()}`;
 }
 function method() {
-  return `<section class="page"><h1>${t("How it works", "检测原理")}</h1><h3>01 / Dubias</h3><p>${t("The current chat or a Codex subagent answers an integer challenge. Dubias ranks its output against a fixed reference bank. A mismatch means another fingerprint ranked first. It cannot identify the backend, measure intelligence or verify the parent thread.", "当前对话或 Codex 子代理回答整数挑战，Dubias 将其与固定参考库对比。其他指纹排名第一即为不匹配。这无法证明后端身份、量化智力或验证主会话。")}</p><a href="https://github.com/Ikaleio/dubias">Dubias ↗</a> · ${data.version || "DEMO"}
+  const statsForVersion = stats(data.now - hours * hour, data.now);
+  const exact = statsForVersion.counts[target] || 0;
+  const total = statsForVersion.n;
+  return `<section class="page"><h1>${t("How it works", "检测原理")}</h1><h3>${t("Exact version match", "精确版本匹配率")} · ${name(target)}</h3><p>${hours}h · <b>${pct(total ? (exact / total) * 100 : null)}</b> (${exact}/${total}) ${t("Automatic checks only. This does not affect the verdict.", "仅统计自动检测，不影响首页判定。")}</p><h3>01 / Dubias</h3><p>${t("The current chat or a Codex subagent answers an integer challenge. Dubias ranks its output against a fixed reference bank. All Astra versions match Astra. Updated clients collect two more replies for a different family and jointly rank all three. Confidence applies to the top version within the reference bank. It cannot identify the backend, measure intelligence or verify the parent thread.", "当前对话或 Codex 子代理回答整数挑战，Dubias 将其与固定参考库对比。Astra 各版本均算同家族匹配。新版客户端首次跨家族时追加两次，三份答案联合评分，只计最终结果一次。置信度仅对应参考库内首位版本。这无法证明后端身份、量化智力或验证主会话。")}</p><a href="https://github.com/Ikaleio/dubias">Dubias ↗</a> · ${data.version || "DEMO"}
  <h3>02 / ${t("Sampling", "采样")}</h3><p>${t("Only opt-in startup and post-compaction checks count. Each installation contributes at most one first result per target per 15 minutes. Opt-in manual checks appear in a separate tally. Retries and unranked checks are excluded. These self-selected, unauthenticated reports can be biased or spoofed. One automatic check is enough to show a result. Under 20 is a small sample. Without automatic checks, self-reports of no routing may light up Astra but never affect match rates.", "仅纳入自愿上报的新会话和压缩后检测。每个安装端、每个目标模型每 15 分钟只计首条排名结果。自愿分享的手动检测单独计数。复测和无排名样本不计入。自选样本存在偏差，未经认证的上报也可能被伪造。自动检测满 1 条即展示，匹配率达到 90% 点亮 Astra，少于 20 条标记样本较少。暂无自动检测时，用户自报未降智可点亮 Astra，不计入指纹匹配率。")}</p>
  <h3>03 / ${t("Reset timing", "重置时间")}</h3><p>${t("We skip the 15-minute interval containing the announcement and compare four full intervals on either side, requiring 20 reports per side. Announcement times may differ from account resets. Association does not establish cause.", "跳过公告所在的 15 分钟，前后各取四个完整区间，每侧至少 20 条。公告时间可能与账户到账不同，相关性不代表因果。")}</p><p>${t("Reports include a rotating installation tag, target, top match, trigger and bank version. Reports older than nine days are cleaned up on the next refresh. No prompts, code or numbers are sent to this site.", "上报包含轮换安装标识、目标、首位指纹、触发类型与库版本。刷新时清理九天前的记录。本站不接收对话、代码或数字序列。")}</p></section>`;
 }
@@ -330,7 +346,7 @@ $("#install").onclick = () => {
  <details id="more"><summary>${t("More options", "更多选项")}</summary>
  <label id="advanced"><input id="hook-mode" type="checkbox"> ${t("Use SessionStart hooks (requires review)", "改用 SessionStart Hook（需审核）")}</label>
  <p id="info"></p>
- <p>${t("Shared summaries include target, top match, trigger, bank version and a daily tag. No chats or code. Checks use Codex quota.", "社区只接收目标模型、首位指纹、触发方式、库版本和每日轮换标识。检测消耗 Codex 额度。")}</p>
+ <p>${t("Shared summaries include target, top match, trigger, bank version and a daily tag. No chats or code. Checks use quota. Cross-family results require three replies.", "社区只接收目标模型、首位指纹、触发方式、库版本和每日轮换标识。检测消耗 Codex 额度，跨家族时共测三次。")}</p>
  <details id="help"><summary>${t("Already installed?", "已经安装过？")}</summary><p>${t("To switch from hooks, paste the new monitoring prompt once. To troubleshoot, send this to the installation chat:", "从旧版 Hook 切换，重新复制常驻提示词发给 Codex 即可。若没有触发，把下面这句话发回安装对话。")}</p><blockquote id="rescue">${t("Use my existing Am I Routed installation to check this chat locally now. Check whether automatic monitoring has actually run. If pending, check my Codex version and settings and give me just the next click. No reinstall, uploads or automatic trust.", "用已安装的 Am I Routed 在本地测一下当前对话，再查常驻监测有没有实际触发。若未触发，检查我的 Codex 版本和配置，只告诉我下一步点哪里。不要重装、上传或替我信任。")}</blockquote><button id="help-copy">${t("Copy help prompt", "复制排查提示词")}</button></details>
  <details id="preview" hidden><summary>${t("Preview prompt", "查看提示词")}</summary><textarea readonly aria-label="${t("Prompt", "提示词")}"></textarea></details>
  <a href="/air-client.tgz" download>${t("Download client · Node 24+ and npm", "下载检测包 · 需 Node 24+ 和 npm")} ↓</a></details>`);
@@ -405,7 +421,12 @@ $("#install").onclick = () => {
           `Install persistent Am I Routed monitoring. ${allow ? "I consent to automatically sharing ranked summaries on new sessions and after compactions until I turn reporting off." : "Keep results local and disable reporting."} Run \`${setup}\` and check the printed telemetry setting before registering Air MCP. Merge only the printed SessionStart hook into my Codex settings. Preserve other settings, avoid duplicates and do not bypass hook review. Verify registration. Never upload manual checks or retries. Reply in three short lines: first result (fingerprint only), monitoring and sharing status, next click. Pending review is not active. On desktop use Settings → Hooks or Review hooks, verify only the installed Air SessionStart command, then open a new chat. Never give desktop users CLI slash commands.`,
           `请安装 Am I Routed 常驻监测。${allow ? "我同意持续向社区自动上传新会话和上下文压缩后有排名的检测摘要，直到我关闭上报。" : "仅本地检测，关闭自动上报。"}请执行「${setup}」，核对输出中的遥测设置，再按输出注册 Air MCP 并合并 SessionStart 钩子。保留其他配置，不重复添加，不跳过信任审核。核对注册。不要上传手测和复测结果。只回三行：首测结果（仅指纹参考）、常驻和上报状态、下一步点哪里。未审核不要说已启用。桌面版指引到「设置 → Hooks」或「审核钩子」，仅核对并信任刚安装的 Air SessionStart 后开新对话。不要让桌面用户输入斜杠命令或贴终端教程。`,
         );
-    $("textarea").value = intro + (auto ? firstCheck + monitor : manual);
+    const repeat = t(
+      " If score returns next, personally answer next.task with fresh integers and repeat score with identical flags until final (up to three total). Do not restart challenge. Use the final ranking only. All Astra versions match. Report confidence only if returned, for the top reference version.",
+      " 若 score 返回 next，亲自独立回答 next.task，用相同参数再次执行 score，直到最终结果（共最多三次）。不要重新取题。以最终家族判定为准，Astra 各版本均算没降智。仅在返回置信度时说明它对应参考库首位版本。",
+    );
+    $("textarea").value =
+      intro + (auto ? firstCheck + repeat + monitor : manual + repeat);
   }
   function selectMode(next) {
     if (auto === next) return;

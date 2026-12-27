@@ -1,4 +1,4 @@
-import { targets, sampleData, shareInfo } from "./public/shared.js";
+import { targets, sampleData, shareInfo, sameSeries } from "./public/shared.js";
 const utf = new TextEncoder();
 function join(...pieces) {
   const a = new Uint8Array(pieces.reduce((n, p) => n + p.length, 0));
@@ -68,7 +68,13 @@ export async function png(art, info) {
       ? zh
         ? info.reports + " 条用户自报"
         : info.reports + (info.reports === 1 ? " user report" : " user reports")
-      : (zh ? "指纹匹配率 " : "Match ") +
+      : (info.familyMode
+          ? zh
+            ? "家族匹配率 "
+            : "Family match "
+          : zh
+            ? "指纹匹配率 "
+            : "Match ") +
           (rate === "—" ? "-" : rate) +
           "   ·   " +
           count +
@@ -159,7 +165,7 @@ function snapshotPage(info) {
 }
 export async function cardRoute(url, getStats, art) {
   const m = url.pathname.match(
-    /^\/s\/(?:v[34]\/)?(en|zh)\/([a-z0-9.-]+)\/(6|24|168)\/(\d{13})\/(live|demo|demo-drift)(\.png)?$/,
+    /^\/s\/(?:v[345]\/)?(en|zh)\/([a-z0-9.-]+)\/(6|24|168)\/(\d{13})\/(live|demo|demo-drift)(\.png)?$/,
   );
   const miss = () => new Response("Snapshot unavailable", { status: 404 });
   if (!m || !targets.includes(m[2])) return miss();
@@ -167,15 +173,21 @@ export async function cardRoute(url, getStats, art) {
     at = Number(stamp),
     period = Number(h);
   if (at % 900000 || at > Date.now() + 60000) return miss();
+  const familyMode = url.pathname.startsWith("/s/v5/");
   let stats;
-  if (mode === "live") stats = await getStats(target, period, at);
+  if (mode === "live") stats = await getStats(target, period, at, familyMode);
   else {
     const { rows } = sampleData(target, mode === "demo-drift", at);
     stats = { n: 0, hits: 0 };
     for (const row of rows)
       if (row.bucket >= at - period * 3600000) {
         stats.n += row.n;
-        if (row.prediction === target) stats.hits += row.n;
+        if (
+          familyMode
+            ? sameSeries(target, row.prediction)
+            : row.prediction === target
+        )
+          stats.hits += row.n;
       }
   }
   if (!stats) return miss();
@@ -189,7 +201,8 @@ export async function cardRoute(url, getStats, art) {
     stats.n,
     stats.n ? (stats.hits / stats.n) * 100 : null,
     stats.reports || 0,
-    !url.pathname.startsWith("/s/v4/"),
+    !familyMode && !url.pathname.startsWith("/s/v4/"),
+    familyMode,
   );
   return new Response(image ? await png(art, info) : snapshotPage(info), {
     headers: {
@@ -220,7 +233,7 @@ export async function rootMeta(url, getStats, now) {
       ? "demo-drift"
       : "demo"
     : "live";
-  const path = "/s/v4/" + [lang, target, hours, now, mode].join("/");
+  const path = "/s/v5/" + [lang, target, hours, now, mode].join("/");
   const html = await (
     await cardRoute(new URL(path, url), getStats, null)
   ).text();
@@ -229,3 +242,13 @@ export async function rootMeta(url, getStats, now) {
     .filter((x) => x.trim().startsWith("<meta "))
     .join("\n");
 }
+
+export const seriesSQL =
+  "(prediction=target OR (prediction GLOB 'gpt-[0-9]*-*' AND target GLOB 'gpt-[0-9]*-*' AND substr(prediction,5+instr(substr(prediction,5),'-'))=substr(target,5+instr(substr(target,5),'-'))))";
+export const familyInsert = snapshotInsert
+  .replace("snapshots", "family_snapshots")
+  .replace("prediction=target", seriesSQL);
+export const familyRead = snapshotRead.replaceAll(
+  "snapshots",
+  "family_snapshots",
+);

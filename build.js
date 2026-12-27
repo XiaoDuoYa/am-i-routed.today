@@ -41,6 +41,7 @@ execFileSync("tar", [
   "dist/air-client.tgz",
   "air.js",
   "detector.js",
+  "public/shared.js",
   "LICENSE",
   "package.json",
   "package-lock.json",

@@ -190,7 +190,7 @@ try {
       }
     const chars = Array.from(
       new Set(
-        "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,-% :·/社区检测指纹匹配率次过去小时演示数据用户自报条样本较少",
+        "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,-% :·/社区检测指纹匹配率次过去小时演示数据用户自报条样本较少家族",
       ),
     );
     const glyphs = {};
