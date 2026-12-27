@@ -153,6 +153,7 @@ test("share links preserve the selected snapshot and mention Tibo only on reques
       );
       for (const link of [info.tag, info.post]) {
         const u = new URL(link);
+        assert.equal(u.origin + u.pathname, "https://x.com/intent/tweet");
         assert.equal(u.searchParams.get("url"), info.url);
         assert.equal(
           u.searchParams.get("text").includes("@thsottiaux"),
@@ -173,7 +174,7 @@ test("share links preserve the selected snapshot and mention Tibo only on reques
           mode === "live" ? info.title : lang === "zh" ? "演示数据" : "DEMO",
         ),
       );
-      assert(html.includes("intent/tweet"));
+      assert.equal(html.split("https://x.com/intent/tweet?").length - 1, 2);
     }
   const meta = await rootMeta(
     new URL("https://example.org/?lang=zh"),

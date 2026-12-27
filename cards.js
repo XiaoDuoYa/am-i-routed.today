@@ -169,7 +169,7 @@ export async function cardRoute(url, getStats, art) {
   return new Response(image ? await png(art, info) : snapshotPage(info), {
     headers: {
       "content-type": image ? "image/png" : "text/html; charset=utf-8",
-      "cache-control": "public, max-age=86400, immutable",
+      "cache-control": image ? "public, max-age=86400, immutable" : "public, max-age=0, s-maxage=300, must-revalidate",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy":
         "default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",

@@ -92,7 +92,7 @@ export function shareInfo(origin, lang, target, hours, stamp, mode, n, match) {
           : "\n@thsottiaux thoughts? 😂"
         : "");
     return (
-      "https://twitter.com/intent/tweet?text=" +
+      "https://x.com/intent/tweet?text=" +
       encodeURIComponent(text) +
       "&url=" +
       encodeURIComponent(url)
