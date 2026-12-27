@@ -15,7 +15,19 @@ let target = targets.includes(params.get("target"))
 let zh =
   localStorage.lang === "zh" ||
   (!localStorage.lang && navigator.language.startsWith("zh"));
-let unmasked = false;
+let unmasked = false,
+  demoDrift = false;
+function verdict(s) {
+  if (s.n < 20) return t("Too early to tell.", "还得再等等");
+  return s.match >= 90
+    ? t("Looks good!", "看着没降智！")
+    : t("Seems off!", "疑似降智！");
+}
+function punchline(good) {
+  return good
+    ? t("Still me. Nice try.", "摘了也是我。")
+    : t("Just covering a shift…", "我就替个班……");
+}
 let hours = 24,
   data,
   page,
@@ -59,12 +71,12 @@ function sample() {
     );
     const m = Math.round(
       n *
-        (0.022 +
+        ((demoDrift ? 0.315 : 0.022) +
           0.011 * Math.sin(i * 0.91) +
           0.012 * Math.cos(i * 0.51) +
           0.013 * Math.sin(i * 0.16) ** 2 +
           0.19 * spike +
-          0.018 * targets.indexOf(target)),
+          0.007 * targets.indexOf(target)),
     );
     const [a, b, c] = targets.filter((x) => x !== target).reverse();
     for (const [prediction, count] of [
@@ -189,11 +201,7 @@ function overview() {
     s = stats(start, end);
   const ok = s.n >= 20,
     good = ok && s.match >= 90;
-  const title = !ok
-    ? t("Too early to tell.", "还得再等等")
-    : good
-      ? t("Probably not!", "看起来没有！")
-      : t("Something’s off.", "好像不太对劲");
+  const title = verdict(s);
   const windowLabel =
     hours === 168 ? t("7 days", "7 天") : hours + t(" hours", " 小时");
   const reset = data.resets[0];
@@ -212,9 +220,9 @@ function overview() {
     "</div>";
   return `<div class="hero ${!ok ? "low" : good ? "" : "high"}">
 <button class="actor" aria-pressed="${unmasked}" aria-label="${t("Astra and Luna mask joke", "Astra 和 Luna 面具彩蛋")}">
-<img src="luna.svg" alt=""><img class="sky" src="sky.svg" alt="">
+<img src="${good ? "astra.svg" : "luna.svg"}" alt=""><img class="sky" src="sky.svg" alt="">
 <span class="psst"></span></button>
-<div class="kicker">${t("Are other " + name(target) + " users getting routed too?", "大家的 " + name(target) + " 也被偷偷换掉了吗？")}</div>
+<div class="kicker">${t("Is " + name(target) + " acting strange?", "大家的 " + name(target) + " 今天降智了吗？")}</div>
 <h1><span>${title}</span></h1>
 <p>${ok ? t(`In the last ${windowLabel}, <b>${pct(s.match)}</b> of community checks<br>matched the expected fingerprint.`, `过去 ${windowLabel}，社区指纹匹配率为 <b>${pct(s.match)}</b>。`) : t("We need 20 community checks to call it.", "攒够 20 次社区检测，再来下结论。")}</p>
 <button class="outline" id="share">${ok ? t("Share this ↗", "分享这一刻 ↗") : t("See a demo ↗", "看看演示 ↗")}</button>
@@ -245,7 +253,7 @@ function render() {
     "Is it just you? Check what other <strong>Codex</strong> users are seeing.",
     "是我多心了，还是大家的 <strong>Codex</strong> 都变笨了？",
   );
-  $("#install").textContent = t("↓  Check my Codex", "↓  测测我的 Codex");
+  $("#install").textContent = t("✧  Check my Codex", "✧  测测我的 Codex");
   $("nav").innerHTML = ["overview", "resets", "method"]
     .map(
       (v, i) =>
@@ -255,7 +263,7 @@ function render() {
   $(".filter")?.remove();
   $(".strip").insertAdjacentHTML(
     "beforeend",
-    `<div class="filter"><div class="tools"><select aria-label="Model">${targets.map((v) => `<option value="${v}" ${v === target ? "selected" : ""}>${name(v)}</option>`).join("")}</select></div><div class="tools"><a href="${demo ? "?" : "?demo"}" class="mono demo">${demo ? t("DEMO DATA ×", "演示数据 ×") : t("Try demo ↗", "查看演示 ↗")}</a></div></div>`,
+    `<div class="filter"><div class="tools"><select aria-label="Model">${targets.map((v) => `<option value="${v}" ${v === target ? "selected" : ""}>${name(v)}</option>`).join("")}</select></div><div class="tools">${demo ? `<button id="flip" type="button">${demoDrift ? t("Show normal", "看正常版") : t("Show drift", "看降智版")}</button>` : ""}<a href="${demo ? "?" : "?demo"}" class="mono demo">${demo ? t("DEMO DATA ×", "演示数据 ×") : t("Try demo ↗", "查看演示 ↗")}</a></div></div>`,
   );
   $("main").innerHTML = failed
     ? t(
@@ -277,6 +285,12 @@ function render() {
     "afterbegin",
     `<time>${t("As of", "统计截至")} ${date(data.now)}</time>`,
   );
+  if ($("#flip"))
+    $("#flip").onclick = () => {
+      demoDrift = !demoDrift;
+      unmasked = false;
+      refresh();
+    };
   $("select").onchange = (e) => {
     target = e.target.value;
     $("main").textContent = t("Loading…", "正在加载…");
@@ -296,14 +310,21 @@ function render() {
     const actor = $(".actor");
     function reveal() {
       actor.setAttribute("aria-pressed", String(unmasked));
-      $(".psst").textContent = unmasked
-        ? t("Oops, Luna!", "露馅了！")
-        : t("Psst… unmask me", "嘘，揭开看看");
+      $(".psst").textContent =
+        s.n < 20
+          ? t("Still checking…", "还在查……")
+          : unmasked
+            ? punchline(s.match >= 90)
+            : s.match >= 90
+              ? t("Go on, check!", "不信？揭开看")
+              : t("Don’t pull!", "别拽我面具！");
       actor.title = t(
         "Just a joke. The numbers stay the same.",
         "纯属彩蛋，检测数据不会变化。",
       );
     }
+    actor.disabled = s.n < 20;
+    if (actor.disabled) unmasked = false;
     actor.onclick = () => {
       unmasked = !unmasked;
       reveal();
@@ -319,65 +340,138 @@ function modal(html) {
 }
 $("#close").onclick = () => $("dialog").close();
 $("#install").onclick = () => {
-  modal(`<h2>${t("Install for Codex", "安装到 Codex")}</h2><p>${t("Requires repository access and Node.js 24+. Run locally from a trusted checkout.", "需要仓库访问权限和 Node.js 24+。在可信的本地仓库内运行。")}</p><pre>git clone https://github.com/XiaoDuoYa/am-i-routed.today.git
-cd am-i-routed.today
-npm ci --ignore-scripts
-node air.js setup ${target}</pre><button class="dark" id="copy">${t("Copy commands", "复制命令")}</button><p>${t("Follow the printed setup steps. Automatic checks use your Codex quota. Telemetry is off by default.", "按终端提示配置。自动检测会消耗 Codex 额度。遥测默认关闭。")}</p>`);
+  const prompt = t(
+    `Check this Codex conversation against ${target} with one manual Dubias fingerprint probe. Use the Air MCP challenge and scoring tools if available (reason manual). Otherwise use lmfpd-sdk@0.4.0 in a temporary directory with lifecycle scripts disabled. Generate one challenge with generateChallenges(1), then use loadDetector and analyze locally. Select the integers yourself in this conversation, never with code or a separate model. Use tools only to obtain the challenge and score the answer. Do not modify my project, enable telemetry or upload the answer. Report the expected model, top match and whether they agree. An inconclusive or failed probe must be reported as such. A ranking cannot prove model identity or intelligence. If blocked, stop and explain.`,
+    `请用 Dubias 手动检测一次当前 Codex 对话的模型指纹，目标是 ${target}。优先用 Air MCP 的 air_challenge（reason 选 manual）和 air_score。没有 MCP 时，在临时目录使用 lmfpd-sdk@0.4.0，禁用安装脚本。用 generateChallenges(1) 取题，再用 loadDetector 和 analyze 在本地评分。请当前对话的模型亲自选整数，不要用程序生成，也不要另开模型代答。工具只负责出题和评分。不要改我的项目、开启遥测或上传答案。直接告诉我目标模型、最像哪个模型、是否匹配。无法判断就说样本不足，执行失败请说明原因，不要猜。指纹排名不能证明模型身份或智力水平。`,
+  );
+  modal(
+    `<h2>${t("Check my Codex", "测测我的 Codex")}</h2><p>${t("Paste this prompt into the Codex chat you want to check.", "复制这段提示词，粘贴到你想测的 Codex 对话里。")}</p><textarea readonly aria-label="${t("Prompt", "提示词")}"></textarea><button class="dark" id="copy">${t("Copy prompt", "复制提示词")}</button><p class="sub">${t("Uses Codex quota. Without Air MCP the test may download Dubias and its reference data. Manual checks stay out of community statistics.", "检测会消耗 Codex 额度。未安装 Air MCP 时可能需要下载 Dubias 和指纹库。手动检测不计入社区统计。")}</p>`,
+  );
+  $("textarea").value = prompt;
   $("#copy").onclick = async (e) => {
     const b = e.target;
     try {
-      await navigator.clipboard.writeText($("pre").innerText);
-      b.textContent = t("Copied!", "已复制");
+      await navigator.clipboard.writeText(prompt);
+      b.textContent = t("Copied!", "已复制，去 Codex 粘贴吧");
     } catch {
-      b.textContent = t("Select and copy above", "请手动复制上方命令");
+      $("textarea").focus();
+      $("textarea").select();
+      b.textContent = t("Selected. Copy manually.", "已全选，请手动复制");
     }
   };
 };
-function share(s) {
+async function share(s) {
+  const good = s.match >= 90,
+    title = verdict(s),
+    line = punchline(good),
+    model = name(target),
+    timestamp = data.now,
+    period = hours;
+  const [face, mask] = $(".actor").querySelectorAll("img");
   modal(
-    `<h2>${t("Community snapshot", "社区快照")}</h2><canvas width="1080" height="570"></canvas><a class="link" download="am-i-routed.png">${t("Download PNG ↓", "下载 PNG ↓")}</a>`,
+    `<h2>${t("Share the verdict", "分享这一刻")}</h2><canvas width="1200" height="630"></canvas><a class="dark" download="am-i-routed.png">${t("Download PNG ↓", "保存图片 ↓")}</a>`,
   );
   const c = $("canvas"),
-    g = c.getContext("2d");
-  g.fillStyle = "#fff2ce";
-  g.fillRect(0, 0, c.width, c.height);
-  const sky = $(".sky");
-  const moon = $(".actor img");
-  if (moon.complete && moon.naturalWidth) g.drawImage(moon, 650, 206, 410, 362);
-  if (sky.complete && sky.naturalWidth) {
-    g.save();
-    if (unmasked) {
-      g.translate(720, 530);
-      g.rotate(-0.38);
-      g.scale(0.64, 0.64);
-      g.translate(-760, -520);
+    g = c.getContext("2d"),
+    link = $("article a");
+  await Promise.allSettled([
+    face.decode(),
+    mask.decode(),
+    document.fonts.load("400 88px Happy", title),
+    document.fonts.ready,
+  ]);
+  const ink = "#28221d";
+  function box(x, y, w, h, r, color, border = 0) {
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.fillStyle = color;
+    g.fill();
+    if (border) {
+      g.lineWidth = border;
+      g.strokeStyle = ink;
+      g.stroke();
     }
-    g.drawImage(sky, 650, 206, 410, 362);
+  }
+  function print(
+    str,
+    x,
+    y,
+    size,
+    max = 650,
+    font = "800 SIZEpx Baloo, Arial",
+    color = ink,
+  ) {
+    g.fillStyle = color;
+    g.font = font.replace("SIZE", size);
+    g.fillText(str, x, y, max);
+  }
+  box(0, 0, 1200, 630, 0, "#fff6df");
+  for (let x = 14; x < 1200; x += 24)
+    for (let y = 14; y < 630; y += 24) box(x, y, 3, 3, 1, "#eadfc6");
+  print("Am I Routed Today?", 52, 85, 48);
+  if (demo) print(t("DEMO", "演示数据"), 532, 76, 22, 124);
+  print(model + "  ·  " + t("Community check", "社区检测"), 56, 166, 32);
+  g.save();
+  g.translate(49, 212);
+  g.rotate(-0.035);
+  const w = zh ? title.length * 88 + 20 : 590;
+  box(5, 7, w, 140, 17, ink);
+  box(0, 0, w, 140, 17, good ? "#92edc4" : "#ffafba", 4);
+  print(
+    title,
+    18,
+    103,
+    90,
+    w - 33,
+    zh ? "400 SIZEpx Happy, sans-serif" : "800 SIZEpx Baloo",
+  );
+  g.restore();
+  print(
+    t("Fingerprint match ", "指纹匹配率 ") +
+      pct(s.match) +
+      "   ·   " +
+      fmt(s.n) +
+      t(" checks", " 次检测"),
+    55,
+    432,
+    32,
+  );
+  print(
+    t("Last ", "过去 ") +
+      period +
+      t("h", " 小时") +
+      "   /   " +
+      new Date(timestamp).toISOString().slice(0, 16).replace("T", " ") +
+      " UTC",
+    56,
+    482,
+    23,
+    590,
+    "600 SIZEpx monospace",
+    "#62584a",
+  );
+  print("am-i-routed.today", 55, 578, 38);
+  if (face.naturalWidth) g.drawImage(face, 620, 126, 570, 503);
+  if (mask.naturalWidth) {
+    g.save();
+    g.translate(744, 569);
+    g.rotate(-0.37);
+    g.scale(0.66, 0.66);
+    g.translate(-810, -549);
+    g.drawImage(mask, 620, 126, 570, 503);
     g.restore();
   }
-  g.fillStyle = "#28221d";
-  function print(text, size, y) {
-    g.font = "800 " + size + "px Baloo, Arial";
-    g.fillText(text, 58, y, y === 415 ? 610 : 950);
-  }
-  print("Am I Routed Today?" + (demo ? "   /   DEMO DATA" : ""), 44, 90);
-  print(pct(s.match), 126, 260);
-  print(name(target) + " · " + t("fingerprint match", "指纹匹配率"), 42, 333);
-  print(
-    fmt(s.n) +
-      " checks   /   " +
-      hours +
-      "h   /   " +
-      new Date(data.now).toISOString().slice(0, 16) +
-      " UTC",
-    26,
-    415,
-  );
-  print("am-i-routed.today", 31, 520);
-  g.strokeStyle = "#28221d";
+  g.save();
+  g.translate(782, 64);
+  g.rotate(-0.055);
+  box(0, 0, 327, 74, 36, good ? "#fffefa" : "#e7ddff", 4);
+  g.textAlign = "center";
+  print(line, 164, 49, 31, 297);
+  g.restore();
+  g.strokeStyle = ink;
   g.lineWidth = 16;
   g.strokeRect(0, 0, c.width, c.height);
-  $("article a").href = c.toDataURL();
+  link.href = c.toDataURL();
 }
 async function refresh() {
   const id = ++serial;

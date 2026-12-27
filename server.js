@@ -10,6 +10,7 @@ const files = {
   "/style.css": "css",
   "/robot.svg": "svg+xml",
   "/sky.svg": "svg+xml",
+  "/astra.svg": "svg+xml",
   "/luna.svg": "svg+xml",
 };
 export function database(file = ":memory:") {

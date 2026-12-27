@@ -16,6 +16,6 @@
 <path d="M229 91v15m-7-7h14m-41 86v10m-5-5h10" stroke="#ffed86" stroke-width="3"/>
 <path d="M144 81q14-13 33-15" stroke="white" fill="none" stroke-width="6"/>
 </g>
-<path d="M286 64l11-19m4 34 20-10m-16 29 17 2" fill="none"/>
+<path fill="#91dbff" d="M278 89q-28 30-6 35 22 2 6-35Z" stroke-width="3.5"/><path d="M286 64l11-19m4 34 20-10m-16 29 17 2" fill="none"/>
 <path fill="#ffce58" stroke-width="3.5" d="M298 183q1 16 15 19-14 3-17 20-2-17-15-20 13-4 17-19ZM70 40q1 16 14 18-12 3-16 19-1-16-14-19 13-4 16-18Z"/>
 </g></svg>
