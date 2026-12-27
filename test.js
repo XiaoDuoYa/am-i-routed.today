@@ -106,7 +106,11 @@ test("MCP handshake, offline scoring, consent, local-only retries and ingestion"
     return call("air_score", { id: job.id, reply });
   }
   assert.equal((await run("startup")).telemetry, "skipped");
-  cli(["telemetry", origin]);
+  assert.match(cli(["setup", target, "--telemetry", origin]), /api\/report/);
+  assert.match(cli(["setup", target]), /api\/report/);
+  assert.match(cli(["setup", target, "--telemetry", "off"]), /Telemetry: off/);
+  assert.equal((await run("startup")).telemetry, "skipped");
+  cli(["setup", target, "--telemetry", origin]);
   assert.equal((await run("manual")).telemetry, "skipped");
   assert.equal((await run("retry")).telemetry, "skipped");
   assert.equal((await run("compact")).telemetry, "accepted");

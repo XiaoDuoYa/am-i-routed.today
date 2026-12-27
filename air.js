@@ -99,6 +99,12 @@ if (cmd === "challenge") {
   const target = arg || "gpt-6.3-astra";
   if (!models.includes(target)) throw Error("Unknown target");
   const old = settings();
+  if (process.argv.length > 4) {
+    if (process.argv[4] !== "--telemetry" || process.argv.length !== 6)
+      throw Error("Expected --telemetry <origin|off>");
+    if (process.argv[5] === "off") delete old.endpoint;
+    else old.endpoint = endpointFor(process.argv[5]);
+  }
   save({ ...old, target, key: old.key || randomBytes(32).toString("hex") });
   console.log(
     "1. Register the local MCP server:\ncodex mcp add air -- " +
@@ -171,7 +177,7 @@ if (cmd === "challenge") {
 } else if (cmd === "mcp") setImmediate(serve);
 else
   console.log(
-    "node air.js challenge <target> | score [--share-once <origin>] | setup [target] | mcp | hook | history | telemetry <origin|off>",
+    "node air.js challenge <target> | score [--share-once <origin>] | setup [target] [--telemetry <origin|off>] | mcp | hook | history | telemetry <origin|off>",
   );
 
 async function send(s, reason, prediction, once = false) {

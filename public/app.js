@@ -312,20 +312,28 @@ $("#install").onclick = () => {
   const model = target,
     origin = location.origin;
   modal(`<h2>${t("Check my Codex", "测测我的 Codex")}</h2>
- <p>${t("Choose a mode and paste the prompt into Codex.", "选好模式，把提示词粘贴到 Codex。")}</p>
- <div class="modes"><button id="once">${t("Just once", "只测这一次")}</button><button id="auto">${t("Monitor with MCP", "常驻监测")}</button></div>
+ <p>${t("Choose what to share, then paste the prompt into Codex.", "选好是否上传，再把提示词粘贴到 Codex。")}</p>
+ <div class="modes"><button id="auto">${t("Monitor with MCP", "常驻监测")}</button><button id="once">${t("Just once", "只测这一次")}</button></div>
  <p id="scope"></p>
- <label class="opt"><input type="checkbox" id="opt"><span><strong id="consent"></strong><small>${t("Sends the target, top match, trigger, bank version and daily tag to this site. No prompts, numbers or code.", "只发目标模型、首位指纹、触发方式、库版本和每日轮换标识。本站不接收对话、数字序列或代码。")}</small></span></label>
- <textarea readonly aria-label="${t("Prompt", "提示词")}"></textarea>
+ <label class="opt"><input type="radio" name="sharing" id="opt"><span><strong id="consent"></strong><small>${t("Sends the target, top match, trigger, bank version and daily tag to this site. No prompts, numbers or code.", "只发目标模型、首位指纹、触发方式、库版本和每日轮换标识。本站不接收对话、数字序列或代码。")}</small></span></label>
+ <label class="opt local"><input type="radio" name="sharing" id="local"><strong>${t("Keep results on this device", "仅在本地检测，不上传")}</strong></label>
+ <details id="preview" hidden><summary>${t("Preview prompt", "查看提示词")}</summary><textarea readonly aria-label="${t("Prompt", "提示词")}"></textarea></details>
  <div class="copybar"><button class="dark" id="copy"></button><a href="/air-client.tgz" download>${t("Client package ↓", "检测包 ↓")}</a></div>
  <p class="sub">${t("Requires local Node.js 24+, npm and internet access. Checks consume Codex quota.", "需本机有 Node.js 24+、npm 和网络。检测消耗 Codex 额度。")}</p>`);
-  let auto = false;
+  let auto = true;
   const opt = $("#opt");
   function update() {
     const allow = opt.checked;
     $("#once").setAttribute("aria-pressed", String(!auto));
     $("#auto").setAttribute("aria-pressed", String(auto));
-    $("#copy").textContent = t("Copy prompt", "复制提示词");
+    const ready = allow || $("#local").checked;
+    $("#copy").disabled = !ready;
+    $("#preview").hidden = !ready;
+    $("#copy").textContent = !ready
+      ? t("Choose above first", "请先选择是否上传")
+      : allow
+        ? t("Copy sharing prompt", "复制上报版提示词")
+        : t("Copy local prompt", "复制本地版提示词");
     $("#scope").textContent = auto
       ? t(
           "Installs Air MCP and a hook for new sessions and compactions. Review hook trust in Codex. Use telemetry off to stop reporting.",
@@ -336,8 +344,14 @@ $("#install").onclick = () => {
           "临时检测当前对话，不装常驻插件。手测单独统计。",
         );
     $("#consent").textContent = auto
-      ? t("Share future automatic results", "持续贡献自动检测结果")
-      : t("Share this result once", "仅贡献这一次手测结果");
+      ? t(
+          "Automatically share future checks with the community",
+          "我愿意将今后的自动检测结果上传给社区",
+        )
+      : t(
+          "Share just this check with the community",
+          "我只愿意将这次手测结果上传给社区",
+        );
     const intro = t(
       `Use the Am I Routed client to check ${model}. Download ${origin}/air-client.tgz, verify against ${origin}/air-client.sha256 and inspect the package. Use Node 24+ in a ${auto ? "dedicated persistent user directory" : "fresh temporary directory"} outside my project. Install locked production dependencies with npm ci, omitting dev packages and disabling lifecycle scripts. Stop and explain any failure. `,
       `请用 Am I Routed 检测 ${model}。从 ${origin}/air-client.tgz 下载检测包，对照 ${origin}/air-client.sha256 校验并检查内容。使用 Node 24+，在项目外的${auto ? "独立持久目录" : "全新临时目录"}解压，用 npm ci 按锁文件只安装生产依赖，禁用安装脚本。失败就说明原因，不要猜结果。
@@ -347,23 +361,24 @@ $("#install").onclick = () => {
       `Use air.js challenge with target ${model}, then personally select the integers in this conversation without using code or another model to generate them. Pass just the numbers on stdin to air.js score. ${allow ? "I consent to sending this one manual summary only. Give score the extra arguments --share-once " + origin + "." : "Use score without arguments. No telemetry."} No persistent setup. Report ranking, top model and telemetry status. This is a fingerprint, not proof of identity.`,
       `用 air.js 的 challenge 子命令对目标 ${model} 取题。请当前对话模型亲自选整数，不用代码生成，不开子代理。把纯数字答案通过标准输入交给 air.js 的 score 子命令。${allow ? "我同意仅上报这次手测摘要，请给 score 追加参数 --share-once " + origin + "。" : "score 不加任何参数，不上报。"}不要安装常驻服务。告诉我匹配情况、最像哪个模型、上报状态，指纹不代表身份实锤。`,
     );
+    const setup =
+      "node air.js setup " + model + " --telemetry " + (allow ? origin : "off");
     const monitor = t(
-      `Run air.js setup for ${model}. Register the printed Air MCP server and merge only the printed SessionStart hook into my Codex settings. Preserve unrelated settings, avoid duplicates and do not bypass hook review. ${allow ? "I opt into future automatic reports. Set air.js telemetry to " + origin + "." : "Set air.js telemetry to off."} Check registration and tell me how to review hooks, restart and disable reporting. Do not upload any manual results.`,
-      `请用 air.js 的 setup 子命令配置 ${model}，按输出注册 Air MCP 并把 SessionStart 钩子合并到 Codex 配置，保留其他设置，不重复添加，不跳过信任审核。${allow ? "我同意持续上报自动检测摘要，请将 air.js 的 telemetry 设置为 " + origin + "。" : "请把 air.js 的 telemetry 设为 off，不上报。"}核对注册状态，告诉我如何审核钩子、重启和关闭上报。不要上传手测结果。`,
+      `Install persistent Am I Routed monitoring. ${allow ? "I consent to automatically sharing ranked summaries on new sessions and after compactions until I turn reporting off." : "Keep results local and disable reporting."} Run \`${setup}\` and check the printed telemetry setting before registering Air MCP. Merge only the printed SessionStart hook into my Codex settings. Preserve other settings, avoid duplicates and do not bypass hook review. Verify registration, report the telemetry status and explain hook review, restart and how to stop sharing. Never upload manual checks or retries.`,
+      `请安装 Am I Routed 常驻监测。${allow ? "我同意持续向社区自动上传新会话和上下文压缩后有排名的检测摘要，直到我关闭上报。" : "仅本地检测，关闭自动上报。"}请执行「${setup}」，核对输出中的遥测设置，再按输出注册 Air MCP 并合并 SessionStart 钩子。保留其他配置，不重复添加，不跳过信任审核。核对注册和上报状态，告诉我如何审核钩子、重启和关闭上报。不要上传手测和复测结果。`,
     );
-    $("textarea").value = intro + (auto ? monitor : manual);
+    $("textarea").value = ready ? intro + (auto ? monitor : manual) : "";
   }
-  $("#once").onclick = () => {
-    auto = false;
-    opt.checked = false;
+  function selectMode(next) {
+    if (auto === next) return;
+    auto = next;
+    opt.checked = $("#local").checked = false;
+    $("#preview").open = false;
     update();
-  };
-  $("#auto").onclick = () => {
-    auto = true;
-    opt.checked = false;
-    update();
-  };
-  opt.onchange = update;
+  }
+  $("#once").onclick = () => selectMode(false);
+  $("#auto").onclick = () => selectMode(true);
+  opt.onchange = $("#local").onchange = update;
   update();
   $("#copy").onclick = async (e) => {
     const b = e.target;
@@ -371,6 +386,7 @@ $("#install").onclick = () => {
       await navigator.clipboard.writeText($("textarea").value);
       b.textContent = t("Copied!", "已复制，去 Codex 粘贴吧");
     } catch {
+      $("#preview").open = true;
       $("textarea").focus();
       $("textarea").select();
       b.textContent = t("Selected. Copy manually.", "已全选，请手动复制");
