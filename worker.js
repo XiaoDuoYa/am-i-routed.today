@@ -167,12 +167,12 @@ async function handle(req, env, ctx) {
       url.origin +
       "/api/status?target=" +
       encodeURIComponent(target) +
-      "&b=" +
+      "&v=4&b=" +
       now;
     const cached = await caches.default.match(key);
     if (cached) return cached;
     ctx.waitUntil(sync(env.DB, now));
-    const [rows, resets, manual] = await env.DB.batch([
+    const [rows, resets, manual, reports] = await env.DB.batch([
       env.DB.prepare(
         "SELECT bucket,prediction,count(*) n FROM events WHERE target=? AND bucket>=? AND bucket<? GROUP BY bucket,prediction ORDER BY bucket",
       ).bind(target, now - 8 * 86400000, now),
@@ -180,6 +180,9 @@ async function handle(req, env, ctx) {
       env.DB.prepare(
         "SELECT bucket,count(*) n,sum(prediction=target) hits FROM manual_checks WHERE target=? AND bucket>=? GROUP BY bucket",
       ).bind(target, now - 8 * 86400000),
+      env.DB.prepare(
+        "SELECT bucket FROM self_reports WHERE target=? AND unrouted=1 AND bucket>? AND bucket<=?",
+      ).bind(target, now - 7 * 86400000, now),
     ]);
     const response = Response.json(
       {
@@ -187,6 +190,7 @@ async function handle(req, env, ctx) {
         rows: rows.results,
         resets: resets.results,
         manual: manual.results,
+        reports: reports.results,
         version,
       },
       { headers: { ...headers, "cache-control": "public,max-age=60" } },

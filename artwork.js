@@ -119,21 +119,32 @@ try {
     }
     const templates = {};
     for (const zh of [true, false])
-      for (let mode = 0; mode < 3; mode++) {
-        const title = (
-          zh
-            ? ["看着没降智！", "疑似降智！", "还得再等等"]
-            : ["No routing detected", "Possibly routed!", "Too early to tell."]
-        )[mode];
-        const joke = (
-          zh
-            ? ["摘了也是我。", "我就替个班……", "还在查……"]
-            : [
-                "Still me. Nice try.",
-                "Just covering a shift…",
-                "Still checking…",
-              ]
-        )[mode];
+      for (let index = 0; index < 4; index++) {
+        const mode = index === 3 ? 0 : index;
+        const title =
+          index === 3
+            ? zh
+              ? "暂未发现降智"
+              : "No routing seen yet"
+            : (zh
+                ? ["看着没降智！", "疑似降智！", "还得再等等"]
+                : [
+                    "No routing detected",
+                    "Possibly routed!",
+                    "Too early to tell.",
+                  ])[mode];
+        const joke =
+          index === 3
+            ? zh
+              ? "你那边呢？"
+              : "What about yours?"
+            : (zh
+                ? ["摘了也是我。", "我就替个班……", "还在查……"]
+                : [
+                    "Still me. Nice try.",
+                    "Just covering a shift…",
+                    "Still checking…",
+                  ])[mode];
         box(0, 0, 1200, 630, 0, paper);
         for (let x = 14; x < 1200; x += 24)
           for (let y = 14; y < 630; y += 24)
@@ -175,11 +186,11 @@ try {
         g.strokeStyle = ink;
         g.lineWidth = 16;
         g.strokeRect(0, 0, c.width, c.height);
-        templates[(zh ? "zh" : "en") + mode] = raster(1200, 630);
+        templates[(zh ? "zh" : "en") + index] = raster(1200, 630);
       }
     const chars = Array.from(
       new Set(
-        "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,-% :·/社区检测指纹匹配率次过去小时演示数据",
+        "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,-% :·/社区检测指纹匹配率次过去小时演示数据用户自报条样本较少",
       ),
     );
     const glyphs = {};

@@ -61,13 +61,18 @@ export async function png(art, info) {
     }
   }
   if (mode !== "live") line(zh ? "演示数据" : "DEMO", 529, 74, 22);
+  if (info.small) line(zh ? "样本较少" : "Small sample", 508, 74, 22);
   line(model + (zh ? "  ·  社区检测" : "  ·  Community check"), 55, 165, 30);
   line(
-    (zh ? "指纹匹配率 " : "Match ") +
-      (rate === "—" ? "-" : rate) +
-      "   ·   " +
-      count +
-      (zh ? " 次检测" : " checks"),
+    info.self
+      ? zh
+        ? info.reports + " 条用户自报"
+        : info.reports + (info.reports === 1 ? " user report" : " user reports")
+      : (zh ? "指纹匹配率 " : "Match ") +
+          (rate === "—" ? "-" : rate) +
+          "   ·   " +
+          count +
+          (zh ? " 次检测" : " checks"),
     55,
     430,
     30,
@@ -89,7 +94,8 @@ export async function png(art, info) {
   for (let y = 0; y < 630; y++) {
     let i = y * stride + 1;
     for (let x = 0; x < width; x++) {
-      const src = x < 10 ? x : x >= 1250 ? x - 60 : Math.max(10, Math.min(1189, x - 30));
+      const src =
+        x < 10 ? x : x >= 1250 ? x - 60 : Math.max(10, Math.min(1189, x - 30));
       const index = data[y * 1201 + 1 + src];
       const c = index * 3;
       rgb[i++] = palette[c];
@@ -153,7 +159,7 @@ function snapshotPage(info) {
 }
 export async function cardRoute(url, getStats, art) {
   const m = url.pathname.match(
-    /^\/s\/(?:v3\/)?(en|zh)\/([a-z0-9.-]+)\/(6|24|168)\/(\d{13})\/(live|demo|demo-drift)(\.png)?$/,
+    /^\/s\/(?:v[34]\/)?(en|zh)\/([a-z0-9.-]+)\/(6|24|168)\/(\d{13})\/(live|demo|demo-drift)(\.png)?$/,
   );
   const miss = () => new Response("Snapshot unavailable", { status: 404 });
   if (!m || !targets.includes(m[2])) return miss();
@@ -182,6 +188,8 @@ export async function cardRoute(url, getStats, art) {
     mode,
     stats.n,
     stats.n ? (stats.hits / stats.n) * 100 : null,
+    stats.reports || 0,
+    !url.pathname.startsWith("/s/v4/"),
   );
   return new Response(image ? await png(art, info) : snapshotPage(info), {
     headers: {
@@ -199,7 +207,7 @@ export async function cardRoute(url, getStats, art) {
 export const snapshotInsert =
   "INSERT OR IGNORE INTO snapshots SELECT ?,?,?,count(*),coalesce(sum(prediction=target),0) FROM events WHERE target=? AND bucket>=? AND bucket<?";
 export const snapshotRead =
-  "SELECT n,hits FROM snapshots WHERE target=? AND hours=? AND stamp=?";
+  "SELECT n,hits,(SELECT count(*) FROM self_reports r WHERE r.target=snapshots.target AND r.unrouted=1 AND r.bucket<=snapshots.stamp AND r.bucket>snapshots.stamp-snapshots.hours*3600000) reports FROM snapshots WHERE target=? AND hours=? AND stamp=?";
 export async function rootMeta(url, getStats, now) {
   const target = targets.includes(url.searchParams.get("target"))
     ? url.searchParams.get("target")
@@ -212,7 +220,7 @@ export async function rootMeta(url, getStats, now) {
       ? "demo-drift"
       : "demo"
     : "live";
-  const path = "/s/v3/" + [lang, target, hours, now, mode].join("/");
+  const path = "/s/v4/" + [lang, target, hours, now, mode].join("/");
   const html = await (
     await cardRoute(new URL(path, url), getStats, null)
   ).text();

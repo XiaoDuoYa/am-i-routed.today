@@ -79,7 +79,12 @@ export function report(db, target, time = Date.now()) {
       "SELECT bucket, count(*) n,sum(prediction=target) hits FROM manual_checks WHERE target=? AND bucket>=? GROUP BY bucket",
     )
     .all(target, now - 8 * 86400000);
-  return { now, rows, resets, manual, version: bank.built_at };
+  const reports = db
+    .prepare(
+      "SELECT bucket FROM self_reports WHERE target=? AND unrouted=1 AND bucket>? AND bucket<=?",
+    )
+    .all(target, now - 7 * 86400000, now);
+  return { now, rows, resets, manual, reports, version: bank.built_at };
 }
 export function app(db) {
   const limits = new Map();

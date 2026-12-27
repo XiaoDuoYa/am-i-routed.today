@@ -249,3 +249,36 @@ test("global Air rules survive upgrades, respect overrides and exclude hooks", (
   assert.equal(read(override), "Other rules\r\n");
   assert.equal(hook(), "");
 });
+test("self-report fallback, automatic priority and small sample thresholds", () => {
+  const info = (n, match, reports = 0) =>
+    shareInfo(
+      "https://example.org",
+      "zh",
+      target,
+      24,
+      1798383600000,
+      "live",
+      n,
+      match,
+      reports,
+    );
+  assert.equal(info(0, null).state, 2);
+  assert.match(info(0, null, 1).summary, /1 条用户自报/);
+  assert.equal(info(0, null, 1).rate, "—");
+  assert.equal(info(1, 0, 1).state, 1);
+  assert.equal(info(1, 100).state, 3);
+  assert.equal(info(19, 100).small, true);
+  assert.equal(info(20, 90).state, 0);
+  const db = database();
+  db.prepare("INSERT INTO self_reports VALUES(?,?,1)").run(
+    1798383600000,
+    target,
+  );
+  assert.equal(report(db, target, 1798383600000).rows.length, 0);
+  assert.equal(report(db, target, 1798383600000).reports.length, 1);
+  assert.equal(
+    report(db, target, 1798383600000 + 7 * 86400000).reports.length,
+    0,
+  );
+  db.close();
+});
