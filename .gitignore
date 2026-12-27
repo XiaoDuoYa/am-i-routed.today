@@ -1,0 +1,5 @@
+node_modules/
+.air/
+*.sqlite*
+.env*
+.DS_Store
