@@ -312,57 +312,60 @@ $("#install").onclick = () => {
   const model = target,
     origin = location.origin;
   modal(`<h2>${t("Check my Codex", "测测我的 Codex")}</h2>
- <p>${t("Choose what to share, then paste the prompt into Codex.", "选好是否上传，再把提示词粘贴到 Codex。")}</p>
  <div class="modes"><button id="auto">${t("Monitor", "常驻监测")}</button><button id="once">${t("Just once", "只测这一次")}</button></div>
  <p id="scope"></p>
- <label class="opt"><input type="radio" name="sharing" id="opt"><span><strong id="consent"></strong><small>${t("Sends the target, top match, trigger, bank version and daily tag to this site. No prompts, numbers or code.", "只发目标模型、首位指纹、触发方式、库版本和每日轮换标识。本站不接收对话、数字序列或代码。")}</small></span></label>
- <label class="opt local"><input type="radio" name="sharing" id="local"><strong>${t("Keep results on this device", "仅在本地检测，不上传")}</strong></label>
- <details id="advanced"><summary>${t("Advanced options", "高级选项")}</summary><label><input id="hook-mode" type="checkbox"> ${t("Use SessionStart hooks instead (requires review)", "改用 SessionStart Hook（需要手动审核）")}</label></details>
+ <div class="quick"><button id="opt"></button><button id="local">${t("Copy · Local only", "复制 · 仅本地")}</button></div>
+ <div id="feedback" role="status"></div>
+ <details id="more"><summary>${t("More options", "更多选项")}</summary>
+ <label id="advanced"><input id="hook-mode" type="checkbox"> ${t("Use SessionStart hooks (requires review)", "改用 SessionStart Hook（需审核）")}</label>
+ <p id="info"></p>
+ <p>${t("Shared summaries include target, top match, trigger, bank version and a daily tag. No chats or code. Checks use Codex quota.", "社区只接收目标模型、首位指纹、触发方式、库版本和每日轮换标识。检测消耗 Codex 额度。")}</p>
  <details id="help"><summary>${t("Already installed?", "已经安装过？")}</summary><p>${t("To switch from hooks, paste the new monitoring prompt once. To troubleshoot, send this to the installation chat:", "从旧版 Hook 切换，重新复制常驻提示词发给 Codex 即可。若没有触发，把下面这句话发回安装对话。")}</p><blockquote id="rescue">${t("Use my existing Am I Routed installation to check this chat locally now. Check whether automatic monitoring has actually run. If pending, check my Codex version and settings and give me just the next click. No reinstall, uploads or automatic trust.", "用已安装的 Am I Routed 在本地测一下当前对话，再查常驻监测有没有实际触发。若未触发，检查我的 Codex 版本和配置，只告诉我下一步点哪里。不要重装、上传或替我信任。")}</blockquote><button id="help-copy">${t("Copy help prompt", "复制排查提示词")}</button></details>
  <details id="preview" hidden><summary>${t("Preview prompt", "查看提示词")}</summary><textarea readonly aria-label="${t("Prompt", "提示词")}"></textarea></details>
- <div class="copybar"><button class="dark" id="copy"></button><a href="/air-client.tgz" download>${t("Client package ↓", "检测包 ↓")}</a></div>
- <p class="sub">${t("Requires local Node.js 24+, npm and internet access. Checks consume Codex quota.", "需本机有 Node.js 24+、npm 和网络。检测消耗 Codex 额度。")}</p>`);
+ <a href="/air-client.tgz" download>${t("Download client · Node 24+ and npm", "下载检测包 · 需 Node 24+ 和 npm")} ↓</a></details>`);
   let auto = true;
-  const opt = $("#opt");
-  function update() {
-    const allow = opt.checked;
+  function update(allow = null) {
     const hook = auto && $("#hook-mode").checked;
     $("#advanced").hidden = !auto;
     $("#once").setAttribute("aria-pressed", String(!auto));
     $("#auto").setAttribute("aria-pressed", String(auto));
-    const ready = allow || $("#local").checked;
-    $("#copy").disabled = !ready;
-    $("#preview").hidden = !ready;
     $("#help").hidden = !auto;
-    $("#copy").textContent = !ready
-      ? t("Choose above first", "请先选择是否上传")
-      : allow
-        ? t("Copy sharing prompt", "复制上报版提示词")
-        : t("Copy local prompt", "复制本地版提示词");
-    $("#scope").textContent =
-      auto && !hook
-        ? t(
-            "Paste once for a local check. Air adds MCP and a global AGENTS.md rule to try checks in new chats and after compaction. Some checks may be skipped.",
-            "粘贴一次，先在本地测。安装 MCP 并写入全局 AGENTS.md 规则，新对话和压缩后会尝试检测，可能漏测。",
-          )
-        : auto
-          ? t(
-              "Check now, then monitor new chats and compactions. In the desktop app, review Air under Settings → Hooks, then start a new chat.",
-              "先测一次，再开启常驻。桌面版请到「设置 → Hooks」审核 Air，信任后新开对话。",
-            )
-          : t(
-              "A temporary local check of this conversation. Manual results count separately.",
-              "临时检测当前对话，不装常驻插件。手测单独统计。",
-            );
-    $("#consent").textContent = auto
+    $("#preview").hidden = allow === null;
+    $("#feedback").textContent = t(
+      "Paste into Codex. Chats and code stay private.",
+      "复制后发给 Codex，不上传对话和代码。",
+    );
+    $("#scope").textContent = hook
       ? t(
-          "Automatically share future checks with the community",
-          "我愿意将今后的自动检测结果上传给社区",
+          "Check now, then review the hook in Settings.",
+          "先测一次，再到设置里审核 Hook。",
         )
-      : t(
-          "Share just this check with the community",
-          "我只愿意将这次手测结果上传给社区",
-        );
+      : auto
+        ? t(
+            "Check now and try again in new chats and after compaction.",
+            "先测一次，新对话和压缩后再尝试检测。",
+          )
+        : t(
+            "Check this chat without installing a monitor.",
+            "只测当前对话，不安装常驻插件。",
+          );
+    $("#opt").textContent = auto
+      ? t("Copy · Auto-share", "复制 · 自动上报社区")
+      : t("Copy · Share once", "复制 · 仅上报这次");
+    $("#info").textContent = auto
+      ? t(
+          "Installs MCP with " +
+            (hook ? "a reviewed hook" : "global AGENTS.md rules") +
+            ". First check stays local. Sharing sends future automatic results until disabled.",
+          "安装 MCP 和" +
+            (hook ? "需审核的钩子" : "全局 AGENTS.md 规则") +
+            "。首测仅本地，选择上报后会持续分享自动检测摘要，可随时关闭。",
+        )
+      : t("Sharing applies only to this check.", "仅分享本次检测摘要。");
+    if (allow === null) {
+      $("textarea").value = "";
+      return;
+    }
     const intro = t(
       `Use the Am I Routed client to check ${model}. Download ${origin}/air-client.tgz, verify against ${origin}/air-client.sha256 and inspect the package. Use Node 24+ in a ${auto ? "dedicated persistent user directory" : "fresh temporary directory"} outside my project. Install locked production dependencies with npm ci, omitting dev packages and disabling lifecycle scripts. Stop and explain any failure. `,
       `请用 Am I Routed 检测 ${model}。从 ${origin}/air-client.tgz 下载检测包，对照 ${origin}/air-client.sha256 校验并检查内容。使用 Node 24+，在项目外的${auto ? "独立持久目录" : "全新临时目录"}解压，用 npm ci 按锁文件只安装生产依赖，禁用安装脚本。失败就说明原因，不要猜结果。
@@ -391,28 +394,24 @@ $("#install").onclick = () => {
           `Install persistent Am I Routed monitoring. ${allow ? "I consent to automatically sharing ranked summaries on new sessions and after compactions until I turn reporting off." : "Keep results local and disable reporting."} Run \`${setup}\` and check the printed telemetry setting before registering Air MCP. Merge only the printed SessionStart hook into my Codex settings. Preserve other settings, avoid duplicates and do not bypass hook review. Verify registration. Never upload manual checks or retries. Reply in three short lines: first result (fingerprint only), monitoring and sharing status, next click. Pending review is not active. On desktop use Settings → Hooks or Review hooks, verify only the installed Air SessionStart command, then open a new chat. Never give desktop users CLI slash commands.`,
           `请安装 Am I Routed 常驻监测。${allow ? "我同意持续向社区自动上传新会话和上下文压缩后有排名的检测摘要，直到我关闭上报。" : "仅本地检测，关闭自动上报。"}请执行「${setup}」，核对输出中的遥测设置，再按输出注册 Air MCP 并合并 SessionStart 钩子。保留其他配置，不重复添加，不跳过信任审核。核对注册。不要上传手测和复测结果。只回三行：首测结果（仅指纹参考）、常驻和上报状态、下一步点哪里。未审核不要说已启用。桌面版指引到「设置 → Hooks」或「审核钩子」，仅核对并信任刚安装的 Air SessionStart 后开新对话。不要让桌面用户输入斜杠命令或贴终端教程。`,
         );
-    $("textarea").value = ready
-      ? intro + (auto ? firstCheck + monitor : manual)
-      : "";
+    $("textarea").value = intro + (auto ? firstCheck + monitor : manual);
   }
   function selectMode(next) {
     if (auto === next) return;
     auto = next;
     $("#hook-mode").checked = false;
-    $("#advanced").open = false;
+    $("#more").open = false;
     $("#help").open = false;
-    opt.checked = $("#local").checked = false;
     $("#preview").open = false;
     update();
   }
   $("#once").onclick = () => selectMode(false);
   $("#auto").onclick = () => selectMode(true);
   $("#hook-mode").onchange = () => {
-    opt.checked = $("#local").checked = false;
     $("#preview").open = false;
     update();
   };
-  opt.onchange = $("#local").onchange = update;
+
   update();
   $("#help-copy").onclick = async (event) => {
     const el = $("#rescue");
@@ -427,18 +426,28 @@ $("#install").onclick = () => {
       event.target.textContent = t("Copy selected text", "请复制已选文字");
     }
   };
-  $("#copy").onclick = async (e) => {
-    const b = e.target;
+  $("#opt").onclick = () => copyPrompt(true);
+  $("#local").onclick = () => copyPrompt(false);
+  async function copyPrompt(allow) {
+    update(allow);
+    const content = $("textarea").value;
     try {
-      await navigator.clipboard.writeText($("textarea").value);
-      b.textContent = t("Copied!", "已复制，去 Codex 粘贴吧");
+      await navigator.clipboard.writeText(content);
+      if ($("textarea").value === content)
+        $("#feedback").textContent = t(
+          "Copied! Paste into Codex.",
+          "已复制，去 Codex 粘贴吧！",
+        );
     } catch {
-      $("#preview").open = true;
+      $("#more").open = $("#preview").open = true;
       $("textarea").focus();
       $("textarea").select();
-      b.textContent = t("Selected. Copy manually.", "已全选，请手动复制");
+      $("#feedback").textContent = t(
+        "Selected. Copy manually.",
+        "已选中提示词，请手动复制。",
+      );
     }
-  };
+  }
 };
 function share(s) {
   const info = shareInfo(
