@@ -20,8 +20,8 @@ let unmasked = false,
 function verdict(s) {
   if (s.n < 20) return t("Too early to tell.", "还得再等等");
   return s.match >= 90
-    ? t("No sign of it!", "没看出换模！")
-    : t("Possible switch!", "疑似换模！");
+    ? t("No routing detected", "看着没降智！")
+    : t("Possibly routed!", "疑似降智！");
 }
 function punchline(good) {
   return good
@@ -222,7 +222,7 @@ function overview() {
 <button class="actor" aria-pressed="${unmasked}" aria-label="${t("Astra and Luna mask joke", "Astra 和 Luna 面具彩蛋")}">
 <img src="${good ? "astra.svg" : "luna.svg"}" alt=""><img class="sky" src="sky.svg" alt="">
 <span class="psst"></span></button>
-<div class="kicker">${t("Are " + name(target) + " users being rerouted?", "大家选的 " + name(target) + " 被换掉了吗？")}</div>
+<div class="kicker">${t("Are " + name(target) + " users being rerouted?", "大家的 " + name(target) + " 今天降智了吗？")}</div>
 <h1><span>${title}</span></h1>
 <p>${ok ? t(`In the last ${windowLabel}, <b>${pct(s.match)}</b> of community checks<br>matched the expected fingerprint.`, `过去 ${windowLabel}，社区指纹匹配率为 <b>${pct(s.match)}</b>。`) : t("We need 20 community checks to call it.", "攒够 20 次社区检测，再来下结论。")}</p>
 <button class="outline" id="share">${ok ? t("Share this ↗", "分享这一刻 ↗") : t("See a demo ↗", "看看演示 ↗")}</button>
@@ -250,8 +250,8 @@ function render() {
   document.documentElement.lang = zh ? "zh-CN" : "en";
   $("#lang").textContent = zh ? "EN" : "中文";
   $(".intro").innerHTML = t(
-    "Does <strong>Codex</strong> feel less capable today? See if others are getting routed to a different model.",
-    "感觉 <strong>Codex</strong> 降智了？看看大家是不是也被换了模型。",
+    "Is <strong>Codex</strong> routing you to a different model? Compare notes with the community.",
+    "是我多心了，还是大家的 <strong>Codex</strong> 都降智了？",
   );
   $("#install").textContent = t("✧  Check my Codex", "✧  测测我的 Codex");
   $("nav").innerHTML = ["overview", "resets", "method"]
@@ -263,7 +263,7 @@ function render() {
   $(".filter")?.remove();
   $(".strip").insertAdjacentHTML(
     "beforeend",
-    `<div class="filter"><div class="tools"><select aria-label="Model">${targets.map((v) => `<option value="${v}" ${v === target ? "selected" : ""}>${name(v)}</option>`).join("")}</select></div><div class="tools">${demo ? `<button id="flip" type="button">${demoDrift ? t("Show normal", "看正常版") : t("Show drift", "看降智版")}</button>` : ""}<a href="${demo ? "?" : "?demo"}" class="mono demo">${demo ? t("DEMO DATA ×", "演示数据 ×") : t("Try demo ↗", "查看演示 ↗")}</a></div></div>`,
+    `<div class="filter"><div class="tools"><select aria-label="Model">${targets.map((v) => `<option value="${v}" ${v === target ? "selected" : ""}>${name(v)}</option>`).join("")}</select></div><div class="tools">${demo ? `<button id="flip" type="button">${demoDrift ? t("Show normal", "看没降智版") : t("Show routing", "看降智版")}</button>` : ""}<a href="${demo ? "?" : "?demo"}" class="mono demo">${demo ? t("DEMO DATA ×", "演示数据 ×") : t("Try demo ↗", "查看演示 ↗")}</a></div></div>`,
   );
   $("main").innerHTML = failed
     ? t(
