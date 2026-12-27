@@ -1235,5 +1235,100 @@ article .sub {
     -webkit-text-stroke: 0.7px;
   }
 }
-html[lang="en"] .hero h1{font-size:clamp(27px,4.55vw,54px)}
-@media(max-width:590px){html[lang="en"] .hero h1{font-size:min(7.5vw,42px)}}
+html[lang="en"] .hero h1 {
+  font-size: clamp(27px, 4.55vw, 54px);
+}
+@media (max-width: 590px) {
+  html[lang="en"] .hero h1 {
+    font-size: min(7.5vw, 42px);
+  }
+}
+dialog:has(.result-image) {
+  width: min(700px, 94%);
+}
+.result-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1200/630;
+  margin: 20px 0;
+  border-radius: 12px;
+  background: #fff6df;
+}
+.post-actions,
+.post-links {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.post-actions a {
+  flex: 1;
+  white-space: nowrap;
+  min-width: 140px;
+}
+.post-actions .dark:first-child {
+  color: white;
+  background: #211e1b;
+}
+.post-actions .tibo {
+  background: #ffcd55;
+}
+.post-links {
+  margin-top: 22px;
+  gap: 24px;
+  font-weight: bold;
+  font-size: 14px;
+}
+.post-links button {
+  text-decoration: underline;
+}
+article .post-actions a {
+  text-decoration: none;
+}
+article:has(.result-image) .sub {
+  text-align: center;
+}
+.snapshot {
+  max-width: 770px;
+  padding: 30px 0;
+  margin: auto;
+  width: 92%;
+}
+.snapshot h1 {
+  font: 800 32px var(--round);
+}
+.snapshot p {
+  margin: 10px 0;
+  line-height: 1.55;
+}
+.snapshot .result-image {
+  box-shadow: 4px 5px var(--ink);
+}
+@media (max-width: 500px) {
+  .brand {
+    font-size: 5.25vw;
+  }
+  .brand img {
+    width: 8vw;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .actions a,
+  .actions button {
+    width: 30px;
+    height: 30px;
+  }
+  .actions svg {
+    width: 15px;
+  }
+  .post-actions a {
+    font-size: 14px;
+    min-width: 118px;
+    padding: 0 8px;
+  }
+  .post-actions {
+    gap: 8px;
+  }
+}

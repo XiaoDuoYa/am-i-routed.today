@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "node build.js",
+    "build": "node artwork.js && node build.js",
     "start": "node server.js",
     "test": "node --test",
     "air": "node air.js"
@@ -12,5 +12,8 @@
   "dependencies": {
     "lmfpd-data": "0.0.1798362275455",
     "lmfpd-sdk": "0.4.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
   }
 }

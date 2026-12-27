@@ -130,3 +130,59 @@ test("MCP handshake, offline scoring, consent, local-only retries and ingestion"
     415,
   );
 });
+
+import { shareInfo } from "./public/shared.js";
+import { cardRoute, rootMeta } from "./cards.js";
+test("share links preserve the selected snapshot and mention Tibo only on request", async () => {
+  const now = Math.floor(Date.now() / 900000) * 900000;
+  for (const lang of ["zh", "en"])
+    for (const mode of ["live", "demo", "demo-drift"]) {
+      const info = shareInfo(
+        "https://example.org",
+        lang,
+        target,
+        24,
+        now,
+        mode,
+        0,
+        null,
+      );
+      for (const link of [info.tag, info.post]) {
+        const u = new URL(link);
+        assert.equal(u.searchParams.get("url"), info.url);
+        assert.equal(
+          u.searchParams.get("text").includes("@thsottiaux"),
+          link === info.tag,
+        );
+      }
+      const page = await cardRoute(new URL(info.url), async () => ({
+        n: 0,
+        hits: 0,
+      }));
+      const html = await page.text();
+      assert(
+        html.includes('name="twitter:card" content="summary_large_image"'),
+      );
+      assert(html.includes(info.url + ".png"));
+      assert(
+        html.includes(
+          mode === "live" ? info.title : lang === "zh" ? "演示数据" : "DEMO",
+        ),
+      );
+      assert(html.includes("intent/tweet"));
+    }
+  const meta = await rootMeta(
+    new URL("https://example.org/?lang=zh"),
+    async () => ({ n: 100, hits: 90 }),
+    now,
+  );
+  assert(meta.includes("看着没降智"));
+  assert.equal(
+    (
+      await cardRoute(
+        new URL("https://example.org/s/zh/bogus/24/" + now + "/live"),
+      )
+    ).status,
+    404,
+  );
+});

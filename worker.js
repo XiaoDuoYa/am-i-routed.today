@@ -104,6 +104,43 @@ async function handle(req, env, ctx) {
     return json({ accepted: result.meta.changes === 1 });
   }
   if (!["GET", "HEAD"].includes(req.method)) return json({}, 405);
+  async function getStats(target, hours, stamp) {
+    const key = [target, hours, stamp];
+    const read = env.DB.prepare(snapshotRead).bind(...key);
+    const existing = await read.first();
+    if (existing || stamp < now - step || stamp > now) return existing;
+    const [, result] = await env.DB.batch([
+      env.DB.prepare(snapshotInsert).bind(
+        ...key,
+        target,
+        stamp - hours * 3600000,
+        stamp,
+      ),
+      read,
+    ]);
+    return result.results[0];
+  }
+  if (path.startsWith("/s/")) {
+    const key = url.origin + path;
+    const cached = await caches.default.match(key);
+    if (cached) return cached;
+    const response = await cardRoute(url, getStats, art);
+    if (response.ok) ctx.waitUntil(caches.default.put(key, response.clone()));
+    return response;
+  }
+  if (path === "/" && req.method === "GET") {
+    const metadata = await rootMeta(url, getStats, now).catch(() => "");
+    return new Response(
+      assets["/"][1].replace("</head>", metadata + "</head>"),
+      {
+        headers: {
+          ...headers,
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-cache",
+        },
+      },
+    );
+  }
   if (path === "/api/status") {
     const target = url.searchParams.get("target");
     if (!models.includes(target)) return json({}, 400);

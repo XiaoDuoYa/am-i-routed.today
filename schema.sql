@@ -2,3 +2,4 @@ CREATE TABLE IF NOT EXISTS events(bucket INTEGER, client TEXT, target TEXT, pred
 CREATE INDEX IF NOT EXISTS model_time ON events(target,bucket);
 CREATE TABLE IF NOT EXISTS resets(id TEXT PRIMARY KEY, time INTEGER, kind TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS refresh(id INTEGER PRIMARY KEY, bucket INTEGER, success INTEGER);
+CREATE TABLE IF NOT EXISTS snapshots(target TEXT, hours INTEGER, stamp INTEGER, n INTEGER, hits INTEGER, PRIMARY KEY(target,hours,stamp));

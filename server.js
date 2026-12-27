@@ -1,3 +1,4 @@
+import { cardRoute, snapshotRead, snapshotInsert } from "./cards.js";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
@@ -7,6 +8,7 @@ export const step = 900000;
 const files = {
   "/": "html",
   "/app.js": "javascript",
+  "/shared.js": "javascript",
   "/style.css": "css",
   "/robot.svg": "svg+xml",
   "/sky.svg": "svg+xml",
@@ -15,8 +17,7 @@ const files = {
 };
 export function database(file = ":memory:") {
   const db = new DatabaseSync(file);
-  db.exec(`CREATE TABLE IF NOT EXISTS events(bucket INTEGER, client TEXT, target TEXT, prediction TEXT, reason TEXT, PRIMARY KEY(bucket,client,target));
- CREATE TABLE IF NOT EXISTS resets(id TEXT PRIMARY KEY, time INTEGER, kind TEXT, url TEXT);`);
+  db.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
   return db;
 }
 export function ingest(db, row, time = Date.now()) {
@@ -106,6 +107,33 @@ export function app(db) {
         return send(200, { accepted: !!ingest(db, JSON.parse(raw)) });
       }
       if (req.method !== "GET") return send(405, {});
+      const now = Math.floor(Date.now() / step) * step;
+      const getStats = (target, hours, stamp) => {
+        if (stamp <= now && stamp >= now - step)
+          db.prepare(snapshotInsert).run(
+            target,
+            hours,
+            stamp,
+            target,
+            stamp - hours * 3600000,
+            stamp,
+          );
+        return db.prepare(snapshotRead).get(target, hours, stamp);
+      };
+      if (url.pathname.startsWith("/s/")) {
+        const origin = "http://" + (req.headers.host || "localhost");
+        const art = JSON.parse(
+          readFileSync(new URL("./dist/art.json", import.meta.url)),
+        );
+        const response = await cardRoute(
+          new URL(url.pathname, origin),
+          getStats,
+          art,
+        );
+        res.writeHead(response.status, Object.fromEntries(response.headers));
+        res.end(Buffer.from(await response.arrayBuffer()));
+        return;
+      }
       if (url.pathname === "/api/status") {
         const target = url.searchParams.get("target");
         if (!models.includes(target)) return send(400, {});

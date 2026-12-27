@@ -1,22 +1,17 @@
+import { targets, sampleData, shareInfo } from "./shared.js";
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search),
   demo = params.has("demo"),
   hour = 3600000;
-const targets = [
-  "gpt-6.3-astra",
-  "gpt-6.2-astra",
-  "gpt-6.2-sol",
-  "gpt-6-luna",
-  "gpt-5.6-luna",
-];
 let target = targets.includes(params.get("target"))
   ? params.get("target")
   : targets[0];
-let zh =
-  localStorage.lang === "zh" ||
-  (!localStorage.lang && navigator.language.startsWith("zh"));
+let zh = params.has("lang")
+  ? params.get("lang") === "zh"
+  : localStorage.lang === "zh" ||
+    (!localStorage.lang && navigator.language.startsWith("zh"));
 let unmasked = false,
-  demoDrift = false;
+  demoDrift = params.has("drift");
 function verdict(s) {
   if (s.n < 20) return t("Too early to tell.", "还得再等等");
   return s.match >= 90
@@ -28,7 +23,9 @@ function punchline(good) {
     ? t("Still me. Nice try.", "摘了也是我。")
     : t("Just covering a shift…", "我就替个班……");
 }
-let hours = 24,
+let hours = [6, 24, 168].includes(Number(params.get("hours")))
+    ? Number(params.get("hours"))
+    : 24,
   data,
   page,
   serial = 0,
@@ -54,41 +51,6 @@ const date = (ms) => {
   );
 };
 const colors = ["#66d7b1", "#ff9db0", "#ffd259", "#9ad6ff"];
-function sample() {
-  const now = Math.floor(Date.now() / 900000) * 900000,
-    rows = [],
-    resets = [];
-  for (const [i, h] of [8, 49, 119].entries())
-    resets.push({ id: "demo" + i, time: now - h * hour });
-  for (let i = 768; i >= 1; i--) {
-    const bucket = now - (i * hour) / 4,
-      n = 98 + Math.round(Math.sin(i / 14) * 17) + (i % 11);
-    const spike = resets.reduce(
-      (sum, r) =>
-        sum +
-        (bucket >= r.time ? Math.exp((r.time - bucket) / (hour * 1.25)) : 0),
-      0,
-    );
-    const m = Math.round(
-      n *
-        ((demoDrift ? 0.315 : 0.022) +
-          0.011 * Math.sin(i * 0.91) +
-          0.012 * Math.cos(i * 0.51) +
-          0.013 * Math.sin(i * 0.16) ** 2 +
-          0.19 * spike +
-          0.007 * targets.indexOf(target)),
-    );
-    const [a, b, c] = targets.filter((x) => x !== target).reverse();
-    for (const [prediction, count] of [
-      [target, n - m],
-      [a, Math.round(m * 0.6)],
-      [b, Math.floor(m * 0.3)],
-      [c, m - Math.round(m * 0.6) - Math.floor(m * 0.3)],
-    ])
-      if (count) rows.push({ bucket, prediction, n: count });
-  }
-  return { now, rows, resets };
-}
 function stats(start, end) {
   const counts = {};
   let n = 0;
@@ -225,7 +187,7 @@ function overview() {
 <div class="kicker">${t("Are " + name(target) + " users being rerouted?", "大家的 " + name(target) + " 今天降智了吗？")}</div>
 <h1><span>${title}</span></h1>
 <p>${ok ? t(`In the last ${windowLabel}, <b>${pct(s.match)}</b> of community checks<br>matched the expected fingerprint.`, `过去 ${windowLabel}，社区指纹匹配率为 <b>${pct(s.match)}</b>。`) : t("We need 20 community checks to call it.", "攒够 20 次社区检测，再来下结论。")}</p>
-<button class="outline" id="share">${ok ? t("Share this ↗", "分享这一刻 ↗") : t("See a demo ↗", "看看演示 ↗")}</button>
+<button class="outline" id="share">${t("Share this ↗", "分享这一刻 ↗")}</button>
 </div>
 <div class="figures">
 <div><span>${t("Community checks", "社区检测")}</span><b>${fmt(s.n)} <em>${t("checks", "次")}</em></b></div>
@@ -330,8 +292,7 @@ function render() {
       reveal();
     };
     reveal();
-    $("#share").onclick = () =>
-      s.n >= 20 ? share(s) : (location.search = "?demo");
+    $("#share").onclick = () => share(s);
   }
 }
 function modal(html) {
@@ -360,129 +321,41 @@ $("#install").onclick = () => {
     }
   };
 };
-async function share(s) {
-  const good = s.match >= 90,
-    title = verdict(s),
-    line = punchline(good),
-    model = name(target),
-    timestamp = data.now,
-    period = hours;
-  const [face, mask] = $(".actor").querySelectorAll("img");
-  modal(
-    `<h2>${t("Share the verdict", "分享这一刻")}</h2><canvas width="1200" height="630"></canvas><a class="dark" download="am-i-routed.png">${t("Download PNG ↓", "保存图片 ↓")}</a>`,
+function share(s) {
+  const info = shareInfo(
+    location.origin,
+    zh ? "zh" : "en",
+    target,
+    hours,
+    data.now,
+    demo ? (demoDrift ? "demo-drift" : "demo") : "live",
+    s.n,
+    s.match,
   );
-  const c = $("canvas"),
-    g = c.getContext("2d"),
-    link = $("article a");
-  await Promise.allSettled([
-    face.decode(),
-    mask.decode(),
-    document.fonts.load("400 88px Happy", title),
-    document.fonts.ready,
-  ]);
-  const ink = "#28221d";
-  function box(x, y, w, h, r, color, border = 0) {
-    g.beginPath();
-    g.roundRect(x, y, w, h, r);
-    g.fillStyle = color;
-    g.fill();
-    if (border) {
-      g.lineWidth = border;
-      g.strokeStyle = ink;
-      g.stroke();
+  modal(`<h2>${t("Share the verdict", "分享这一刻")}</h2>
+ <img class="result-image" src="${info.url}.png" alt="${info.title}">
+ <div class="post-actions"><a class="dark" href="${info.post}" target="_blank" rel="noopener noreferrer">${t("Share on 𝕏", "分享到 𝕏")} ↗</a>
+ <a class="dark tibo" href="${info.tag}" target="_blank" rel="noopener noreferrer">𝕏 + @Tibo 😂</a></div>
+ <div class="post-links"><a href="${info.url}.png" download="am-i-routed.png">${t("Save PNG ↓", "保存图片 ↓")}</a>
+ <button id="copy-link">${t("Copy link", "复制链接")}</button></div>
+ <p class="sub">${t("Review before posting. The second button mentions @thsottiaux.", "发布前可编辑文案。第二个按钮会提及 @thsottiaux。")}</p>`);
+  $("#copy-link").onclick = async (e) => {
+    const btn = e.currentTarget;
+    try {
+      await navigator.clipboard.writeText(info.url);
+      btn.textContent = t("Copied!", "已复制！");
+    } catch {
+      btn.outerHTML =
+        '<input aria-label="URL" readonly value="' + info.url + '">';
+      $(".post-links input").select();
     }
-  }
-  function print(
-    str,
-    x,
-    y,
-    size,
-    max = 650,
-    font = "800 SIZEpx Baloo, Arial",
-    color = ink,
-  ) {
-    g.fillStyle = color;
-    g.font = font.replace("SIZE", size);
-    g.fillText(str, x, y, max);
-  }
-  box(0, 0, 1200, 630, 0, "#fff6df");
-  for (let x = 14; x < 1200; x += 24)
-    for (let y = 14; y < 630; y += 24) box(x, y, 3, 3, 1, "#eadfc6");
-  print("Am I Routed Today?", 52, 85, 48);
-  if (demo) print(t("DEMO", "演示数据"), 532, 76, 22, 124);
-  print(model + "  ·  " + t("Community check", "社区检测"), 56, 166, 32);
-  g.save();
-  g.translate(49, 212);
-  g.rotate(-0.035);
-  const w = zh ? title.length * 88 + 20 : 590;
-  box(5, 7, w, 140, 17, ink);
-  box(0, 0, w, 140, 17, good ? "#92edc4" : "#ffafba", 4);
-  print(
-    title,
-    18,
-    103,
-    90,
-    w - 33,
-    zh ? "400 SIZEpx Happy, sans-serif" : "800 SIZEpx Baloo",
-  );
-  g.restore();
-  print(
-    t("Fingerprint match ", "指纹匹配率 ") +
-      pct(s.match) +
-      "   ·   " +
-      fmt(s.n) +
-      t(" checks", " 次检测"),
-    55,
-    432,
-    32,
-  );
-  print(
-    t("Last ", "过去 ") +
-      period +
-      t("h", " 小时") +
-      "   /   " +
-      new Date(timestamp).toISOString().slice(0, 16).replace("T", " ") +
-      " UTC",
-    56,
-    482,
-    23,
-    590,
-    "600 SIZEpx monospace",
-    "#62584a",
-  );
-  print(
-    location.protocol === "https:" ? location.hostname : "Am I Routed Today?",
-    55,
-    578,
-    33,
-  );
-  if (face.naturalWidth) g.drawImage(face, 620, 126, 570, 503);
-  if (mask.naturalWidth) {
-    g.save();
-    g.translate(744, 569);
-    g.rotate(-0.37);
-    g.scale(0.66, 0.66);
-    g.translate(-810, -549);
-    g.drawImage(mask, 620, 126, 570, 503);
-    g.restore();
-  }
-  g.save();
-  g.translate(782, 64);
-  g.rotate(-0.055);
-  box(0, 0, 327, 74, 36, good ? "#fffefa" : "#e7ddff", 4);
-  g.textAlign = "center";
-  print(line, 164, 49, 31, 297);
-  g.restore();
-  g.strokeStyle = ink;
-  g.lineWidth = 16;
-  g.strokeRect(0, 0, c.width, c.height);
-  link.href = c.toDataURL();
+  };
 }
 async function refresh() {
   const id = ++serial;
   try {
     const next = demo
-      ? sample()
+      ? sampleData(target, demoDrift, Math.floor(Date.now() / 900000) * 900000)
       : await (await fetch("/api/status?target=" + target)).json();
     if (id !== serial) return;
     if (!next.rows) throw Error();

@@ -10,6 +10,8 @@ Select the requested model and use **Check my Codex** to copy a one-time check p
 Use Node.js 24+ and npm on macOS or Linux.
 
     npm ci --ignore-scripts
+    npx playwright-core install chromium
+    npm run build
     npm test
     npm start
 
@@ -45,3 +47,9 @@ Opt into the hosted dashboard with `node air.js telemetry https://am-i-routed.xi
 ## License
 
 MIT for project code. Baloo 2 and ZCOOL KuaiLe font subsets retain their SIL Open Font License notices in public/style.css. Third-party packages remain under their respective licenses. Independent project, unaffiliated with OpenAI.
+
+## X share cards
+
+Use Share this to generate a timestamped, bilingual X link. The second intent pre-fills a mention of @thsottiaux. Neither action posts automatically. Each live snapshot stores only the model, time, window and two aggregate counts, independently of the rotating client tags. Links include a 15-minute cutoff and keep their aggregate after raw observations expire. Demo cards are clearly labeled and never contribute reports.
+
+The build rasterizes the project SVG and local fonts via Chromium. Set CHROME to an installed Chromium executable to skip the browser download. Rebuild after artwork changes. A self-hosted Worker must apply schema.sql again when upgrading to add the snapshots table. A fresh site with fewer than 20 reports returns a waiting card.
