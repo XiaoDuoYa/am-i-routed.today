@@ -1,33 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 300" shape-rendering="crispEdges">
-<defs>
-<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#bcff8b"/><stop offset="1" stop-color="#efffc4" stop-opacity=".18"/></linearGradient>
-<pattern id="dot" width="6" height="6" patternUnits="userSpaceOnUse"><path fill="#8966e9" d="M0 0h2v2H0z"/></pattern>
-<path id="star" d="M0 -11h4v8h7v5H4v8H0V2h-7v-5h7z"/>
-<path id="cloud" d="M0 0v-8h12v-10h15v-12h26v9h12v9h18v6h12V0z"/>
-</defs>
-<g fill="#fff" opacity=".82"><use href="#cloud" transform="translate(28 163) scale(.84)"/><use href="#cloud" transform="translate(436 111) scale(1.35)"/><use href="#cloud" x="92" y="73" transform="scale(.65)"/></g>
-<path fill="url(#beam)" d="M257 110h94l80 190H166z"/>
-<path fill="#fff" opacity=".7" d="M270 118h6l-37 94zm65 0h5l22 66z"/>
-<g fill="#362864"><use href="#star" x="156" y="92"/><use href="#star" x="421" y="45"/><use href="#star" x="475" y="158"/><use href="#star" x="194" y="207"/></g>
-<g fill="#fff"><use href="#star" x="195" y="33"/><use href="#star" x="399" y="176"/><use href="#star" x="0" y="200" transform="translate(90)"/><path d="M130 129h5v5h-5zm82 19h6v6h-6zM366 23h5v5h-5zM505 52h6v6h-6z"/></g>
-<g transform="translate(304 90) rotate(-7) scale(4.5)" fill="#211c37">
-<path d="M-23 -2h4v-2h5v-5h2v-3h3v-2h4v-1H5v1h4v2h3v3h2v5h5v2h4v2h3v5h-3v2h-5v2h-7v2h-22V9h-7V7h-5V5h-3V0h3z"/>
-<path fill="#a1f9fa" d="M-12 -4v-5h2v-2h3v-2H7v2h3v2h2v5z"/>
-<path fill="#5abedc" d="M4 -13h3v2h3v2h2v5H7v-5H4z"/>
-<path fill="white" d="M-10 -7v-2h2v-2h4v2h-3v2z"/>
-<path d="M-5 -3v-4h2v-2h6v2h2v4z"/><path fill="#c0ff88" d="M-3 -7h2v2h-2zm4 0h2v2H1z"/>
-<path fill="#9767f9" d="M-24 1h3v-2h4v-1h34v1h4v2h3v3h-48z"/>
-<path fill="#dacaff" d="M-21 1h4v-2h30v1h-25v1h-5v1h-4z"/>
-<path fill="#5938b9" d="M-17 6h34v1h-7v2h-20V7h-7z"/>
-<path fill="#d6ff70" d="M-20 2h3v2h-3zm9 0h4v2h-4zm9 0h4v2h-4zm9 0h4v2H7zm10 0h3v2h-3zM-8 8H8v2H-8z"/>
-</g>
-<g transform="translate(305 196) rotate(12) scale(4)" fill="#211c37">
-<path d="M-2 -13h3v3H0v2h6v2h2v8H6v2H4v2h2V5h2V2h3v5H8v2H5v3H2v-2h-4v3h-4v-3h1V7h-3V5h-3V1h3v2h2v1h2V3h-2V2h-2v-8h2v-2h5v-2h-1z"/>
-<path fill="#fff" d="M-6 -6H6v7H-6zM-3 4h6v4h-6z"/><path fill="#a69cda" d="M-6 0H6v2H-6zm6 6h3v2H0z"/><path d="M-5 -4H5v4H-5z"/><path fill="#aaff88" d="M-3 -3h2v2h-2zm4 0h2v2H1z"/>
-</g>
-<g fill="#604db1"><path d="M236 167h3v26h-3zm-9 17h3v12h-3zm126 32h3v20h-3zm11-8h3v20h-3zM262 236h3v15h-3z"/></g>
-<path fill="#b9a1ff" d="M0 300v-14h51v-11h38v-13h32v-14h32v12h23v12h35v10h172v-14h32v-28h24v-17h24v-13h21v15h25v15h31v60z"/>
-<path fill="#8763e4" d="M0 300h111v-10h29v-11h34v-9h22v10h26v9h70v11h55v-8h38v-11h39v-12h17v-12h24v-11h25v-9h50v63z"/>
-<path fill="url(#dot)" d="M0 300v-26h154v26zm397 0v-46h44v-17h99v63z"/>
-<path fill="#412f82" d="M358 300v-7h50v-10h46v-11h41v-10h45v38zM492 266v-45h9v21h8v-11h6v18h-14v17z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 300">
+<g stroke="#28221d" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M127 184L78 288" stroke-width="16"/><path d="M127 184L78 288" stroke="#eb965a" stroke-width="8"/>
+<path d="M95 278Q134 284 143 250" stroke-width="30" fill="none"/>
+<path d="M95 278Q134 284 143 250" stroke="#ab96ff" stroke-width="21" fill="none"/>
+<path d="M111 257Q115 244 100 243Q84 234 82 247Q68 246 69 259Q57 267 75 278C94 295 109 286 115 269Z" fill="#fffaf0"/>
+<path d="M82 247l9 5m-22 7 14 8" stroke-width="3.5"/>
+<g transform="rotate(-9 157 140)">
+<path fill="#e98744" d="M153 31Q166 8 179 35L210 93L279 108Q298 112 278 133L230 175L235 238Q234 261 211 249L151 219L92 244Q74 251 78 230L90 169L46 117Q35 100 56 96L121 92Z"/>
+<path fill="#ffda56" d="M144 24Q156 2 169 28L201 88L270 100Q290 104 270 123L219 168L225 232Q224 251 206 241L150 210L85 236Q65 244 70 222L84 159L39 110Q25 93 49 90L117 85Z"/>
+<path d="M55 102l44-3m34-20 19-40" stroke="#fff3b6" stroke-width="7"/>
+<path fill="#fff6dd" stroke-width="3" d="M120 78Q153 71 192 83L189 101Q155 93 122 97Z"/>
+<text x="156" y="92" text-anchor="middle" transform="rotate(3 156 90)" stroke-width=".65" font-family="Arial,sans-serif" font-weight="900" letter-spacing="1.3" font-size="14" fill="#28221d">ASTRA</text>
+<g fill="#28221d"><ellipse cx="121" cy="134" rx="8" ry="16"/><ellipse cx="188" cy="134" rx="8" ry="16"/></g>
+<path d="M135 162Q153 182 172 162" fill="none" stroke-width="5"/>
+<path d="M98 155l17 2m79 0 16-1" stroke="#ff9775" stroke-width="10"/>
+<path d="M97 185l-6 26" stroke="#fff0ae" stroke-width="6"/>
+</g></g></svg>

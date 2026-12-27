@@ -10,6 +10,7 @@ const files = {
   "/style.css": "css",
   "/robot.svg": "svg+xml",
   "/sky.svg": "svg+xml",
+  "/luna.svg": "svg+xml",
 };
 export function database(file = ":memory:") {
   const db = new DatabaseSync(file);
@@ -74,7 +75,7 @@ export function app(db) {
   return createServer(async (req, res) => {
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      "default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
     );
     res.setHeader("X-Content-Type-Options", "nosniff");
     function send(status, data) {

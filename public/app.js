@@ -15,6 +15,7 @@ let target = targets.includes(params.get("target"))
 let zh =
   localStorage.lang === "zh" ||
   (!localStorage.lang && navigator.language.startsWith("zh"));
+let unmasked = false;
 let hours = 24,
   data,
   page,
@@ -40,7 +41,7 @@ const date = (ms) => {
     pad(d.getMinutes())
   );
 };
-const colors = ["#8054f8", "#ffa96b", "#65d8be", "#c9c5d8"];
+const colors = ["#66d7b1", "#ff9db0", "#ffd259", "#9ad6ff"];
 function sample() {
   const now = Math.floor(Date.now() / 900000) * 900000,
     rows = [],
@@ -107,7 +108,7 @@ function chart(start, end) {
   const x = (i) => L + ((R - L) * (i + 0.5)) / bins,
     y = (v) => B - ((B - 9) * v) / cap;
   let body =
-    '<defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#956afe" stop-opacity=".52"/><stop offset="1" stop-color="#956afe" stop-opacity=".05"/></linearGradient></defs>';
+    '<defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#66d7b1" stop-opacity=".52"/><stop offset="1" stop-color="#66d7b1" stop-opacity=".05"/></linearGradient></defs>';
   for (let i = 0; i <= 4; i++) {
     const v = (i * cap) / 4,
       Y = y(v);
@@ -129,12 +130,12 @@ function chart(start, end) {
       i++;
       line += " L" + x(i) + " " + y(points[i].miss);
     }
-    body += `<path d="${line}V${B}H${x(first)}Z" fill="url(#fade)"/><path d="${line}" stroke="#7643f0" stroke-linejoin="round" stroke-width="3" fill="none"/><circle cx="${x(i)}" cy="${y(points[i].miss)}" r="4" fill="#7442ed" stroke="white"/>`;
+    body += `<path d="${line}V${B}H${x(first)}Z" fill="url(#fade)"/><path d="${line}" stroke="#237867" stroke-linejoin="round" stroke-width="3" fill="none"/><circle cx="${x(i)}" cy="${y(points[i].miss)}" r="4" fill="#237867" stroke="white"/>`;
     i++;
   }
   for (const r of data.resets.filter((r) => r.time >= start && r.time < end)) {
     const X = L + ((R - L) * (r.time - start)) / (end - start);
-    body += `<path d="M${X} 13V${B}" stroke="#ed8439" stroke-width="2" stroke-dasharray="4 4"/><rect x="${X - 6}" y="4" width="12" height="12" transform="rotate(45 ${X} 10)" fill="#ffa65b" stroke="#211e30"/>`;
+    body += `<path d="M${X} 13V${B}" stroke="#ed8439" stroke-width="2" stroke-dasharray="4 4"/><rect x="${X - 6}" y="4" width="12" height="12" transform="rotate(45 ${X} 10)" fill="#ffa65b" stroke="#28221d"/>`;
   }
   const plot = $(".plot");
   plot.innerHTML = `<svg role="img" aria-label="${t("Mismatch rate", "不匹配率")}">${body}</svg><output hidden></output>`;
@@ -189,13 +190,15 @@ function overview() {
   const ok = s.n >= 20,
     good = ok && s.match >= 90;
   const title = !ok
-    ? t("Awaiting data", "等待样本")
+    ? t("Too early to tell.", "还得再等等")
     : good
-      ? t(
-          "Still " + name(target).split(" ").pop(),
-          "仍是 " + name(target).split(" ").pop(),
-        )
-      : t("Signal drift", "指纹有偏移");
+      ? t("Probably not!", "看起来没有！")
+      : t("Something’s off.", "好像不太对劲");
+  const windowLabel =
+    hours === 168 ? t("7 days", "7 天") : hours + t(" hours", " 小时");
+  const reset = data.resets[0];
+  const ago = reset ? Math.max(0, Math.floor((end - reset.time) / hour)) : null;
+  const mismatches = s.n - (s.counts[target] || 0);
   const groups = Object.entries(s.counts).sort((a, b) => b[1] - a[1]);
   const list = groups.slice(0, 3);
   if (groups.length > 3)
@@ -207,12 +210,24 @@ function overview() {
     '<div class="empty">' +
     t("No automatic checks in this window.", "该时段暂无自动检测。") +
     "</div>";
-  return `<div class="hero"><img class="sky" src="sky.svg" alt=""><div class="pill ${!ok ? "neutral" : good ? "" : "warn"}">${!ok ? t("LOW SAMPLE", "样本不足") : good ? t("SIGNAL STABLE", "信号稳定") : t("HIGH MISMATCH", "高不匹配率")}</div>
- <h1>${title}<b>.</b></h1><p>${ok ? t(`<strong>${pct(s.match)}</strong> of community checks matched <strong>${name(target)}</strong><br>in the last ${hours === 168 ? "7 days" : hours + " hours"}.`, `过去 ${hours === 168 ? "7 天" : hours + " 小时"}，社区检测中有 <strong>${pct(s.match)}</strong> 的指纹与 <strong>${name(target)}</strong> 匹配。`) : t("Waiting for at least 20 automatic checks for this model.", "该模型至少需要 20 条自动检测记录。")}</p>
- <div class="row"><button class="outline" id="share">${ok ? t("Share snapshot ↗", "分享快照 ↗") : t("View demo ↗", "查看演示 ↗")}</button><span class="mono">${fmt(s.n)} ${t("checks", "次检测")}</span></div></div>
- <div class="grid"><section><div class="line"><h2><i>⌁</i>${t("Mismatch rate", "不匹配率")}</h2><div class="segments">${[6, 24, 168].map((h) => `<button class="${h === hours ? "active" : ""}" data-h="${h}">${h === 168 ? "7D" : h + "H"}</button>`).join("")}</div></div>
+  return `<div class="hero ${!ok ? "low" : good ? "" : "high"}">
+<button class="actor" aria-pressed="${unmasked}" aria-label="${t("Astra and Luna mask joke", "Astra 和 Luna 面具彩蛋")}">
+<img src="luna.svg" alt=""><img class="sky" src="sky.svg" alt="">
+<span class="psst"></span></button>
+<div class="kicker">${t("Are other " + name(target) + " users getting routed too?", "大家的 " + name(target) + " 也被偷偷换掉了吗？")}</div>
+<h1><span>${title}</span></h1>
+<p>${ok ? t(`In the last ${windowLabel}, <b>${pct(s.match)}</b> of community checks<br>matched the expected fingerprint.`, `过去 ${windowLabel}，社区指纹匹配率为 <b>${pct(s.match)}</b>。`) : t("We need 20 community checks to call it.", "攒够 20 次社区检测，再来下结论。")}</p>
+<button class="outline" id="share">${ok ? t("Share this ↗", "分享这一刻 ↗") : t("See a demo ↗", "看看演示 ↗")}</button>
+</div>
+<div class="figures">
+<div><span>${t("Community checks", "社区检测")}</span><b>${fmt(s.n)} <em>${t("checks", "次")}</em></b></div>
+<div><span>${t("Unmatched fingerprints", "指纹不匹配")}</span><b>${fmt(mismatches)} <em>${t("checks", "次")}</em></b></div>
+<a href="#resets"><span>${t("Last reset announcement", "最近一次重置公告")} ↗</span><b>${ago == null ? "—" : ago === 0 ? t("Just now", "刚刚") : ago + " <em>" + t(ago === 1 ? "hour ago" : "hours ago", "小时前") + "</em>"}</b></a>
+</div>
+<div class="line heading"><h2>${t("How’s everyone doing?", "大伙儿最近怎么样？")}</h2><div class="segments">${[6, 24, 168].map((h) => `<button class="${h === hours ? "active" : ""}" data-h="${h}">${h === 168 ? "7D" : h + "H"}</button>`).join("")}</div></div>
+ <div class="grid"><section><h2>${t("Mismatch rate", "不匹配率")}</h2>
  <div class="big">${pct(s.miss)}<small>${t("period average", "时段平均")}</small></div><div class="plot">${s.n ? "" : empty}</div>
- <div class="row legend"><span><b style="color:#7643f0">━</b>${t("Fingerprint mismatch", "指纹不匹配")}</span><span><b style="color:#ed8439">◆</b>${t("Reset announcement", "重置公告")}</span></div></section>
+ <div class="row legend"><span><b style="color:#237867">━</b>${t("Fingerprint mismatch", "指纹不匹配")}</span><span><b style="color:#ed8439">◆</b>${t("Reset announcement", "重置公告")}</span></div></section>
  <section><h2><i>◫</i>${t("Fingerprint mix", "指纹分布")}</h2><div class="sub">${t("Top matches across", "共")} ${fmt(s.n)} ${t("checks", "次检测的首位匹配")}</div>
  ${list.map(([id, n], i) => `<div class="line model"><span><span class="dot" style="background:${colors[i]}"></span>${name(id)}</span><strong>${pct((n / s.n) * 100)}</strong></div><div class="bar"><div style="background:${colors[i]};width:${(n / s.n) * 100}%"></div></div>`).join("") || empty}
  <div class="divider"><a class="link" href="#method">${t("How fingerprints work →", "了解指纹识别 →")}</a></div></section></div>${events()}`;
@@ -226,31 +241,42 @@ function render() {
   page = location.hash.slice(1) || "overview";
   document.documentElement.lang = zh ? "zh-CN" : "en";
   $("#lang").textContent = zh ? "EN" : "中文";
-  $("#install").textContent = t("↓  Install plugin", "↓  安装插件");
+  $(".intro").innerHTML = t(
+    "Is it just you? Check what other <strong>Codex</strong> users are seeing.",
+    "是我多心了，还是大家的 <strong>Codex</strong> 都变笨了？",
+  );
+  $("#install").textContent = t("↓  Check my Codex", "↓  测测我的 Codex");
   $("nav").innerHTML = ["overview", "resets", "method"]
     .map(
       (v, i) =>
-        `<a href="#${v}" class="${page === v ? "active" : ""}">${[t("Overview", "概览"), t("Resets", "重置"), t("Method", "原理")][i]}</a>`,
+        `<a href="#${v}" class="${page === v ? "active" : ""}">${[t("Today", "今日"), t("Reset log", "重置记录"), t("How it works", "怎么测的")][i]}</a>`,
     )
     .join("");
-  $("main").innerHTML =
-    `<div class="line" style="margin-bottom:19px"><div class="tools"><span class="label">${t("Target model", "目标模型")}</span><select aria-label="Model">${targets.map((v) => `<option value="${v}" ${v === target ? "selected" : ""}>${name(v)}</option>`).join("")}</select></div><div class="tools"><time>${date(data.now)}</time><a href="${demo ? "?" : "?demo"}" class="mono demo">${demo ? t("DEMO DATA ×", "演示数据 ×") : t("Try demo ↗", "查看演示 ↗")}</a></div></div>` +
-    (failed
-      ? t(
-          "Status unavailable. Retrying in one minute.",
-          "数据暂不可用，一分钟后重试。",
-        )
-      : page === "method"
-        ? method()
-        : page === "resets"
-          ? events()
-          : overview());
+  $(".filter")?.remove();
+  $(".strip").insertAdjacentHTML(
+    "beforeend",
+    `<div class="filter"><div class="tools"><select aria-label="Model">${targets.map((v) => `<option value="${v}" ${v === target ? "selected" : ""}>${name(v)}</option>`).join("")}</select></div><div class="tools"><a href="${demo ? "?" : "?demo"}" class="mono demo">${demo ? t("DEMO DATA ×", "演示数据 ×") : t("Try demo ↗", "查看演示 ↗")}</a></div></div>`,
+  );
+  $("main").innerHTML = failed
+    ? t(
+        "Status unavailable. Retrying in one minute.",
+        "数据暂不可用，一分钟后重试。",
+      )
+    : page === "method"
+      ? method()
+      : page === "resets"
+        ? events()
+        : overview();
   $("footer").innerHTML =
     t(
       "Community fingerprints do not prove model identity.",
       "社区指纹无法证明模型身份。",
     ) +
     '<span>Powered by <a href="https://github.com/Ikaleio/dubias">Dubias</a> · Data from <a href="https://codex-resets.com">Codex Resets</a></span>';
+  $("footer").insertAdjacentHTML(
+    "afterbegin",
+    `<time>${t("As of", "统计截至")} ${date(data.now)}</time>`,
+  );
   $("select").onchange = (e) => {
     target = e.target.value;
     $("main").textContent = t("Loading…", "正在加载…");
@@ -267,6 +293,22 @@ function render() {
     const end = data.now,
       s = stats(end - hours * hour, end);
     if (s.n) chart(end - hours * hour, end);
+    const actor = $(".actor");
+    function reveal() {
+      actor.setAttribute("aria-pressed", String(unmasked));
+      $(".psst").textContent = unmasked
+        ? t("Oops, Luna!", "露馅了！")
+        : t("Psst… unmask me", "嘘，揭开看看");
+      actor.title = t(
+        "Just a joke. The numbers stay the same.",
+        "纯属彩蛋，检测数据不会变化。",
+      );
+    }
+    actor.onclick = () => {
+      unmasked = !unmasked;
+      reveal();
+    };
+    reveal();
     $("#share").onclick = () =>
       s.n >= 20 ? share(s) : (location.search = "?demo");
   }
@@ -297,16 +339,28 @@ function share(s) {
   );
   const c = $("canvas"),
     g = c.getContext("2d");
-  g.fillStyle = "#ded0ff";
+  g.fillStyle = "#fff2ce";
   g.fillRect(0, 0, c.width, c.height);
   const sky = $(".sky");
-  if (sky.complete && sky.naturalWidth) g.drawImage(sky, 562, 270, 540, 300);
-  g.fillStyle = "#211e30";
+  const moon = $(".actor img");
+  if (moon.complete && moon.naturalWidth) g.drawImage(moon, 650, 206, 410, 362);
+  if (sky.complete && sky.naturalWidth) {
+    g.save();
+    if (unmasked) {
+      g.translate(720, 530);
+      g.rotate(-0.38);
+      g.scale(0.64, 0.64);
+      g.translate(-760, -520);
+    }
+    g.drawImage(sky, 650, 206, 410, 362);
+    g.restore();
+  }
+  g.fillStyle = "#28221d";
   function print(text, size, y) {
-    g.font = "bold " + size + "px Arial";
+    g.font = "800 " + size + "px Baloo, Arial";
     g.fillText(text, 58, y, y === 415 ? 610 : 950);
   }
-  print("Am I Routed?" + (demo ? "   /   DEMO DATA" : ""), 44, 90);
+  print("Am I Routed Today?" + (demo ? "   /   DEMO DATA" : ""), 44, 90);
   print(pct(s.match), 126, 260);
   print(name(target) + " · " + t("fingerprint match", "指纹匹配率"), 42, 333);
   print(
@@ -320,7 +374,7 @@ function share(s) {
     415,
   );
   print("am-i-routed.today", 31, 520);
-  g.strokeStyle = "#211e30";
+  g.strokeStyle = "#28221d";
   g.lineWidth = 16;
   g.strokeRect(0, 0, c.width, c.height);
   $("article a").href = c.toDataURL();
