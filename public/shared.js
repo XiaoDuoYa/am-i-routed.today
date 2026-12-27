@@ -52,7 +52,7 @@ export function shareInfo(origin, lang, target, hours, stamp, mode, n, match) {
   const model = target
     .replace("gpt-", "GPT-")
     .replace(/-([a-z])/g, (_, x) => " " + x.toUpperCase());
-  const url = origin + "/s/" + [lang, target, hours, stamp, mode].join("/");
+  const url = origin + "/s/v3/" + [lang, target, hours, stamp, mode].join("/");
   const label = demo ? (zh ? "【演示数据】" : "[DEMO] ") : "";
   const rate = n ? match.toFixed(1) + "%" : "—";
   const count = n.toLocaleString("en-US");

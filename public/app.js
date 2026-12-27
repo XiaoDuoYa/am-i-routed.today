@@ -465,8 +465,25 @@ function share(s) {
  <div class="post-actions"><a class="dark" href="${info.post}" target="_blank" rel="noopener noreferrer">${t("Share on 𝕏", "分享到 𝕏")} ↗</a>
  <a class="dark tibo" href="${info.tag}" target="_blank" rel="noopener noreferrer">𝕏 + @Tibo 😂</a></div>
  <div class="post-links"><a href="${info.url}.png" download="am-i-routed.png">${t("Save PNG ↓", "保存图片 ↓")}</a>
+ <button id="copy-image">${t("Copy image", "复制图片")}</button>
  <button id="copy-link">${t("Copy link", "复制链接")}</button></div>
  <p class="sub">${t("Review before posting. The second button mentions @thsottiaux.", "发布前可编辑文案。第二个按钮会提及 @thsottiaux。")}</p>`);
+  $("#copy-image").onclick = async (e) => {
+    const b = e.currentTarget;
+    try {
+      const blob = fetch(info.url + ".png").then((r) => {
+        if (!r.ok || r.headers.get("content-type") !== "image/png")
+          throw Error("No PNG");
+        return r.blob();
+      });
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": blob }),
+      ]);
+      b.textContent = t("Paste into X", "已复制，粘贴到 X");
+    } catch {
+      b.textContent = t("Use Save PNG", "请点保存图片");
+    }
+  };
   $("#copy-link").onclick = async (e) => {
     const btn = e.currentTarget;
     try {

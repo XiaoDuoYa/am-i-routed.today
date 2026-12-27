@@ -140,7 +140,7 @@ async function handle(req, env, ctx) {
     return result.results[0];
   }
   if (path.startsWith("/s/")) {
-    const key = url.origin + path + (path.endsWith(".png") ? "" : "?page=x-v2");
+    const key = url.origin + path + (path.endsWith(".png") ? "" : "?page=x-v3");
     const cached = await caches.default.match(key);
     if (cached) return cached;
     const response = await cardRoute(url, getStats, art);

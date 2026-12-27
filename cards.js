@@ -81,11 +81,26 @@ export async function png(art, info) {
     481,
     22,
   );
-  const z = await transform(data, new CompressionStream("deflate"));
+  // Expand the compact template into an opaque, 2:1 RGB image.
+  const width = 1260,
+    stride = 1 + width * 3;
+  const rgb = new Uint8Array(630 * stride);
+  const palette = art.colors;
+  for (let y = 0; y < 630; y++) {
+    let i = y * stride + 1;
+    for (let x = 0; x < width; x++) {
+      const src = x < 10 ? x : x >= 1250 ? x - 60 : Math.max(10, Math.min(1189, x - 30));
+      const index = data[y * 1201 + 1 + src];
+      const c = index * 3;
+      rgb[i++] = palette[c];
+      rgb[i++] = palette[c + 1];
+      rgb[i++] = palette[c + 2];
+    }
+  }
+  const z = await transform(rgb, new CompressionStream("deflate"));
   return join(
     Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10),
-    chunk("IHDR", join(int(1200), int(630), Uint8Array.of(8, 3, 0, 0, 0))),
-    chunk("PLTE", Uint8Array.from(art.colors)),
+    chunk("IHDR", join(int(width), int(630), Uint8Array.of(8, 2, 0, 0, 0))),
     chunk("IDAT", z),
     chunk("IEND", []),
   );
@@ -104,14 +119,16 @@ export function meta(info) {
     "twitter:title": lead,
     "twitter:description": summary,
     "twitter:image": url + ".png",
+    "twitter:image:src": url + ".png",
     "twitter:image:alt": lead + " " + summary,
     "og:type": "website",
     "og:url": url,
     "og:title": lead,
     "og:description": summary,
     "og:image": url + ".png",
+    "og:image:secure_url": url + ".png",
     "og:image:type": "image/png",
-    "og:image:width": "1200",
+    "og:image:width": "1260",
     "og:image:height": "630",
     "og:image:alt": lead + " " + summary,
   })
@@ -136,7 +153,7 @@ function snapshotPage(info) {
 }
 export async function cardRoute(url, getStats, art) {
   const m = url.pathname.match(
-    /^\/s\/(en|zh)\/([a-z0-9.-]+)\/(6|24|168)\/(\d{13})\/(live|demo|demo-drift)(\.png)?$/,
+    /^\/s\/(?:v3\/)?(en|zh)\/([a-z0-9.-]+)\/(6|24|168)\/(\d{13})\/(live|demo|demo-drift)(\.png)?$/,
   );
   const miss = () => new Response("Snapshot unavailable", { status: 404 });
   if (!m || !targets.includes(m[2])) return miss();
@@ -169,7 +186,9 @@ export async function cardRoute(url, getStats, art) {
   return new Response(image ? await png(art, info) : snapshotPage(info), {
     headers: {
       "content-type": image ? "image/png" : "text/html; charset=utf-8",
-      "cache-control": image ? "public, max-age=86400, immutable" : "public, max-age=0, s-maxage=300, must-revalidate",
+      "cache-control": image
+        ? "public, max-age=86400, immutable"
+        : "public, max-age=0, s-maxage=300, must-revalidate",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy":
         "default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
@@ -193,7 +212,7 @@ export async function rootMeta(url, getStats, now) {
       ? "demo-drift"
       : "demo"
     : "live";
-  const path = "/s/" + [lang, target, hours, now, mode].join("/");
+  const path = "/s/v3/" + [lang, target, hours, now, mode].join("/");
   const html = await (
     await cardRoute(new URL(path, url), getStats, null)
   ).text();
