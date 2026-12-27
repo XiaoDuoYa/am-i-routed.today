@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { bank, models } from "./detector.js";
 const assets = {};
 for (const file of [
@@ -35,6 +36,18 @@ assets["/"][1] = assets["/"][1]
   .replace('src="app.js"', 'src="app.js?v=' + rev + '"')
   .replace('href="style.css"', 'href="style.css?v=' + rev + '"');
 mkdirSync("dist", { recursive: true });
+execFileSync("tar", [
+  "-czf",
+  "dist/air-client.tgz",
+  "air.js",
+  "detector.js",
+  "LICENSE",
+  "package.json",
+  "package-lock.json",
+]);
+const client = readFileSync("dist/air-client.tgz");
+const hash = createHash("sha256").update(client).digest("hex");
+writeFileSync("dist/air-client.sha256", hash);
 writeFileSync(
   "dist/worker.js",
   readFileSync("public/shared.js", "utf8").replaceAll("export ", "") +
@@ -47,7 +60,11 @@ writeFileSync(
     readFileSync("worker.js", "utf8").replace(
       "/* AIR_DATA */",
       () =>
-        "const art=" +
+        "const clientBundle=" +
+        JSON.stringify(client.toString("base64")) +
+        ",clientHash=" +
+        JSON.stringify(hash) +
+        ", art=" +
         readFileSync("dist/art.json", "utf8") +
         ", assets=" +
         JSON.stringify(assets) +

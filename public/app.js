@@ -168,6 +168,11 @@ function overview() {
     hours === 168 ? t("7 days", "7 天") : hours + t(" hours", " 小时");
   const reset = data.resets[0];
   const ago = reset ? Math.max(0, Math.floor((end - reset.time) / hour)) : null;
+  const manual = (data.manual || []).filter(
+    (r) => r.bucket >= start && r.bucket <= end,
+  );
+  const submissions = manual.reduce((sum, r) => sum + r.n, 0);
+  const hits = manual.reduce((sum, r) => sum + r.hits, 0);
   const mismatches = s.n - (s.counts[target] || 0);
   const groups = Object.entries(s.counts).sort((a, b) => b[1] - a[1]);
   const list = groups.slice(0, 3);
@@ -184,16 +189,17 @@ function overview() {
 <button class="actor" aria-pressed="${unmasked}" aria-label="${t("Astra and Luna mask joke", "Astra 和 Luna 面具彩蛋")}">
 <img src="${good ? "astra.svg" : "luna.svg"}" alt=""><img class="sky" src="sky.svg" alt="">
 <span class="psst"></span></button>
-<div class="kicker">${t("Are " + name(target) + " users being rerouted?", "大家的 " + name(target) + " 今天降智了吗？")}</div>
+<div class="hero-copy"><div class="kicker">${t("Are " + name(target) + " users being rerouted?", "大家的 " + name(target) + " 今天降智了吗？")}</div>
 <h1><span>${title}</span></h1>
 <p>${ok ? t(`In the last ${windowLabel}, <b>${pct(s.match)}</b> of community checks<br>matched the expected fingerprint.`, `过去 ${windowLabel}，社区指纹匹配率为 <b>${pct(s.match)}</b>。`) : t("We need 20 community checks to call it.", "攒够 20 次社区检测，再来下结论。")}</p>
-<button class="outline" id="share">${t("Share this ↗", "分享这一刻 ↗")}</button>
+<button class="outline" id="share">${t("Share this ↗", "分享这一刻 ↗")}</button></div>
 </div>
 <div class="figures">
-<div><span>${t("Community checks", "社区检测")}</span><b>${fmt(s.n)} <em>${t("checks", "次")}</em></b></div>
+<div><span>${t("Automatic checks", "自动检测")}</span><b>${fmt(s.n)} <em>${t("checks", "次")}</em></b></div>
 <div><span>${t("Unmatched fingerprints", "指纹不匹配")}</span><b>${fmt(mismatches)} <em>${t("checks", "次")}</em></b></div>
 <a href="#resets"><span>${t("Last reset announcement", "最近一次重置公告")} ↗</span><b>${ago == null ? "—" : ago === 0 ? t("Just now", "刚刚") : ago + " <em>" + t(ago === 1 ? "hour ago" : "hours ago", "小时前") + "</em>"}</b></a>
 </div>
+${demo ? "" : `<div class="manual-line"><div><strong>${t("Manual checks", "手动检测")} · ${fmt(submissions)}</strong> ${submissions ? t(fmt(hits) + " matched", fmt(hits) + " 次匹配") : ""}<small>${t("Opt-in only. Counted separately from the automatic verdict.", "仅统计自愿分享的手测，不影响上方自动检测结论。")}</small></div><button id="contribute">${t("Join in ↗", "参与检测 ↗")}</button></div>`}
 <div class="line heading"><h2>${t("How’s everyone doing?", "大伙儿最近怎么样？")}</h2><div class="segments">${[6, 24, 168].map((h) => `<button class="${h === hours ? "active" : ""}" data-h="${h}">${h === 168 ? "7D" : h + "H"}</button>`).join("")}</div></div>
  <div class="grid"><section><h2>${t("Mismatch rate", "不匹配率")}</h2>
  <div class="big">${pct(s.miss)}<small>${t("period average", "时段平均")}</small></div><div class="plot">${s.n ? "" : empty}</div>
@@ -204,7 +210,7 @@ function overview() {
 }
 function method() {
   return `<section class="page"><h1>${t("How it works", "检测原理")}</h1><h3>01 / Dubias</h3><p>${t("A separate Codex agent answers an integer challenge. Dubias ranks its output against a fixed reference bank. A mismatch means another fingerprint ranked first. It cannot identify the backend, measure intelligence or verify the parent thread.", "独立的 Codex 子代理回答整数挑战，Dubias 将其与固定参考库对比。其他指纹排名第一即为不匹配。这无法证明后端身份、量化智力或验证主会话。")}</p><a href="https://github.com/Ikaleio/dubias">Dubias ↗</a> · ${data.version || "DEMO"}
- <h3>02 / ${t("Sampling", "采样")}</h3><p>${t("Only opt-in startup and post-compaction checks count. Each installation contributes at most one first result per target per 15 minutes. We exclude manual checks, retries and unranked samples. These self-selected, unauthenticated reports can be biased or spoofed. Stable means at least 90% matched across 20 or more checks, a display rule only.", "仅纳入自愿上报的新会话和压缩后检测。每个安装端、每个目标模型每 15 分钟只计首条排名结果。手动检测、复测、无排名样本均排除。自选样本存在偏差，未经认证的上报也可能被伪造。至少 20 条且匹配率达 90% 时标记稳定，仅作为展示规则。")}</p>
+ <h3>02 / ${t("Sampling", "采样")}</h3><p>${t("Only opt-in startup and post-compaction checks count. Each installation contributes at most one first result per target per 15 minutes. Opt-in manual checks appear in a separate tally. Retries and unranked checks are excluded. These self-selected, unauthenticated reports can be biased or spoofed. Stable means at least 90% matched across 20 or more checks, a display rule only.", "仅纳入自愿上报的新会话和压缩后检测。每个安装端、每个目标模型每 15 分钟只计首条排名结果。自愿分享的手动检测单独计数。复测和无排名样本不计入。自选样本存在偏差，未经认证的上报也可能被伪造。至少 20 条且匹配率达 90% 时标记稳定，仅作为展示规则。")}</p>
  <h3>03 / ${t("Reset timing", "重置时间")}</h3><p>${t("We skip the 15-minute interval containing the announcement and compare four full intervals on either side, requiring 20 reports per side. Announcement times may differ from account resets. Association does not establish cause.", "跳过公告所在的 15 分钟，前后各取四个完整区间，每侧至少 20 条。公告时间可能与账户到账不同，相关性不代表因果。")}</p><p>${t("Reports include a rotating installation tag, target, top match, trigger and bank version. Reports older than nine days are cleaned up on the next refresh. No prompts, code or numbers are sent to this site.", "上报包含轮换安装标识、目标、首位指纹、触发类型与库版本。刷新时清理九天前的记录。本站不接收对话、代码或数字序列。")}</p></section>`;
 }
 function render() {
@@ -269,6 +275,8 @@ function render() {
     const end = data.now,
       s = stats(end - hours * hour, end);
     if (s.n) chart(end - hours * hour, end);
+    if ($("#contribute"))
+      $("#contribute").onclick = () => $("#install").click();
     const actor = $(".actor");
     function reveal() {
       actor.setAttribute("aria-pressed", String(unmasked));
@@ -301,18 +309,66 @@ function modal(html) {
 }
 $("#close").onclick = () => $("dialog").close();
 $("#install").onclick = () => {
-  const prompt = t(
-    `Check this Codex conversation against ${target} with one manual Dubias fingerprint probe. Use the Air MCP challenge and scoring tools if available (reason manual). Otherwise use lmfpd-sdk@0.4.0 in a temporary directory with lifecycle scripts disabled. Generate one challenge with generateChallenges(1), then use loadDetector and analyze locally. Select the integers yourself in this conversation, never with code or a separate model. Use tools only to obtain the challenge and score the answer. Do not modify my project, enable telemetry or upload the answer. Report the expected model, top match and whether they agree. An inconclusive or failed probe must be reported as such. A ranking cannot prove model identity or intelligence. If blocked, stop and explain.`,
-    `请用 Dubias 手动检测一次当前 Codex 对话的模型指纹，目标是 ${target}。优先用 Air MCP 的 air_challenge（reason 选 manual）和 air_score。没有 MCP 时，在临时目录使用 lmfpd-sdk@0.4.0，禁用安装脚本。用 generateChallenges(1) 取题，再用 loadDetector 和 analyze 在本地评分。请当前对话的模型亲自选整数，不要用程序生成，也不要另开模型代答。工具只负责出题和评分。不要改我的项目、开启遥测或上传答案。直接告诉我目标模型、最像哪个模型、是否匹配。无法判断就说样本不足，执行失败请说明原因，不要猜。指纹排名不能证明模型身份或智力水平。`,
-  );
-  modal(
-    `<h2>${t("Check my Codex", "测测我的 Codex")}</h2><p>${t("Paste this prompt into the Codex chat you want to check.", "复制这段提示词，粘贴到你想测的 Codex 对话里。")}</p><textarea readonly aria-label="${t("Prompt", "提示词")}"></textarea><button class="dark" id="copy">${t("Copy prompt", "复制提示词")}</button><p class="sub">${t("Uses Codex quota. Without Air MCP the test may download Dubias and its reference data. Manual checks stay out of community statistics.", "检测会消耗 Codex 额度。未安装 Air MCP 时可能需要下载 Dubias 和指纹库。手动检测不计入社区统计。")}</p>`,
-  );
-  $("textarea").value = prompt;
+  const model = target,
+    origin = location.origin;
+  modal(`<h2>${t("Check my Codex", "测测我的 Codex")}</h2>
+ <p>${t("Choose a mode and paste the prompt into Codex.", "选好模式，把提示词粘贴到 Codex。")}</p>
+ <div class="modes"><button id="once">${t("Just once", "只测这一次")}</button><button id="auto">${t("Monitor with MCP", "常驻监测")}</button></div>
+ <p id="scope"></p>
+ <label class="opt"><input type="checkbox" id="opt"><span><strong id="consent"></strong><small>${t("Sends the target, top match, trigger, bank version and daily tag to this site. No prompts, numbers or code.", "只发目标模型、首位指纹、触发方式、库版本和每日轮换标识。本站不接收对话、数字序列或代码。")}</small></span></label>
+ <textarea readonly aria-label="${t("Prompt", "提示词")}"></textarea>
+ <div class="copybar"><button class="dark" id="copy"></button><a href="/air-client.tgz" download>${t("Client package ↓", "检测包 ↓")}</a></div>
+ <p class="sub">${t("Requires local Node.js 24+, npm and internet access. Checks consume Codex quota.", "需本机有 Node.js 24+、npm 和网络。检测消耗 Codex 额度。")}</p>`);
+  let auto = false;
+  const opt = $("#opt");
+  function update() {
+    const allow = opt.checked;
+    $("#once").setAttribute("aria-pressed", String(!auto));
+    $("#auto").setAttribute("aria-pressed", String(auto));
+    $("#copy").textContent = t("Copy prompt", "复制提示词");
+    $("#scope").textContent = auto
+      ? t(
+          "Installs Air MCP and a hook for new sessions and compactions. Review hook trust in Codex. Use telemetry off to stop reporting.",
+          "安装 Air MCP 和启动、压缩后检测钩子。需在 Codex 审核钩子。可随时让 Codex 关闭遥测。",
+        )
+      : t(
+          "A temporary local check of this conversation. Manual results count separately.",
+          "临时检测当前对话，不装常驻插件。手测单独统计。",
+        );
+    $("#consent").textContent = auto
+      ? t("Share future automatic results", "持续贡献自动检测结果")
+      : t("Share this result once", "仅贡献这一次手测结果");
+    const intro = t(
+      `Use the Am I Routed client to check ${model}. Download ${origin}/air-client.tgz, verify against ${origin}/air-client.sha256 and inspect the package. Use Node 24+ in a ${auto ? "dedicated persistent user directory" : "fresh temporary directory"} outside my project. Install locked production dependencies with npm ci, omitting dev packages and disabling lifecycle scripts. Stop and explain any failure. `,
+      `请用 Am I Routed 检测 ${model}。从 ${origin}/air-client.tgz 下载检测包，对照 ${origin}/air-client.sha256 校验并检查内容。使用 Node 24+，在项目外的${auto ? "独立持久目录" : "全新临时目录"}解压，用 npm ci 按锁文件只安装生产依赖，禁用安装脚本。失败就说明原因，不要猜结果。
+`,
+    );
+    const manual = t(
+      `Use air.js challenge with target ${model}, then personally select the integers in this conversation without using code or another model to generate them. Pass just the numbers on stdin to air.js score. ${allow ? "I consent to sending this one manual summary only. Give score the extra arguments --share-once " + origin + "." : "Use score without arguments. No telemetry."} No persistent setup. Report ranking, top model and telemetry status. This is a fingerprint, not proof of identity.`,
+      `用 air.js 的 challenge 子命令对目标 ${model} 取题。请当前对话模型亲自选整数，不用代码生成，不开子代理。把纯数字答案通过标准输入交给 air.js 的 score 子命令。${allow ? "我同意仅上报这次手测摘要，请给 score 追加参数 --share-once " + origin + "。" : "score 不加任何参数，不上报。"}不要安装常驻服务。告诉我匹配情况、最像哪个模型、上报状态，指纹不代表身份实锤。`,
+    );
+    const monitor = t(
+      `Run air.js setup for ${model}. Register the printed Air MCP server and merge only the printed SessionStart hook into my Codex settings. Preserve unrelated settings, avoid duplicates and do not bypass hook review. ${allow ? "I opt into future automatic reports. Set air.js telemetry to " + origin + "." : "Set air.js telemetry to off."} Check registration and tell me how to review hooks, restart and disable reporting. Do not upload any manual results.`,
+      `请用 air.js 的 setup 子命令配置 ${model}，按输出注册 Air MCP 并把 SessionStart 钩子合并到 Codex 配置，保留其他设置，不重复添加，不跳过信任审核。${allow ? "我同意持续上报自动检测摘要，请将 air.js 的 telemetry 设置为 " + origin + "。" : "请把 air.js 的 telemetry 设为 off，不上报。"}核对注册状态，告诉我如何审核钩子、重启和关闭上报。不要上传手测结果。`,
+    );
+    $("textarea").value = intro + (auto ? monitor : manual);
+  }
+  $("#once").onclick = () => {
+    auto = false;
+    opt.checked = false;
+    update();
+  };
+  $("#auto").onclick = () => {
+    auto = true;
+    opt.checked = false;
+    update();
+  };
+  opt.onchange = update;
+  update();
   $("#copy").onclick = async (e) => {
     const b = e.target;
     try {
-      await navigator.clipboard.writeText(prompt);
+      await navigator.clipboard.writeText($("textarea").value);
       b.textContent = t("Copied!", "已复制，去 Codex 粘贴吧");
     } catch {
       $("textarea").focus();

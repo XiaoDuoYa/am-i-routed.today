@@ -26,14 +26,18 @@ export function ingest(db, row, time = Date.now()) {
     !models.includes(row.target) ||
     !models.includes(row.prediction) ||
     row.version !== bank.built_at ||
-    !["startup", "compact"].includes(row.reason) ||
+    !["startup", "compact", "manual"].includes(row.reason) ||
     typeof row.client !== "string" ||
     !/^[a-f0-9]{32}$/.test(row.client) ||
     Object.keys(row).length !== 5
   )
     throw Error("Invalid report");
   return db
-    .prepare("INSERT OR IGNORE INTO events VALUES(?,?,?,?,?)")
+    .prepare(
+      row.reason === "manual"
+        ? "INSERT OR IGNORE INTO manual_checks VALUES(?,?,?,?,?)"
+        : "INSERT OR IGNORE INTO events VALUES(?,?,?,?,?)",
+    )
     .run(
       Math.floor(time / step) * step,
       row.client,
@@ -70,7 +74,12 @@ export function report(db, target, time = Date.now()) {
   const resets = db
     .prepare("SELECT * FROM resets ORDER BY time DESC LIMIT 12")
     .all();
-  return { now, rows, resets, version: bank.built_at };
+  const manual = db
+    .prepare(
+      "SELECT bucket, count(*) n,sum(prediction=target) hits FROM manual_checks WHERE target=? AND bucket>=? GROUP BY bucket",
+    )
+    .all(target, now - 8 * 86400000);
+  return { now, rows, resets, manual, version: bank.built_at };
 }
 export function app(db) {
   const limits = new Map();
@@ -107,6 +116,19 @@ export function app(db) {
         return send(200, { accepted: !!ingest(db, JSON.parse(raw)) });
       }
       if (req.method !== "GET") return send(405, {});
+      if (
+        url.pathname === "/air-client.tgz" ||
+        url.pathname === "/air-client.sha256"
+      ) {
+        const checksum = url.pathname.endsWith("sha256");
+        res.setHeader(
+          "Content-Type",
+          checksum ? "text/plain" : "application/gzip",
+        );
+        return res.end(
+          readFileSync(new URL("./dist" + url.pathname, import.meta.url)),
+        );
+      }
       const now = Math.floor(Date.now() / step) * step;
       const getStats = (target, hours, stamp) => {
         if (stamp <= now && stamp >= now - step)
@@ -167,6 +189,9 @@ if (
 ) {
   const db = database(process.env.DB || "air.sqlite");
   async function sync() {
+    db.prepare("DELETE FROM manual_checks WHERE bucket<?").run(
+      Date.now() - 9 * 86400000,
+    );
     db.prepare("DELETE FROM events WHERE bucket<?").run(
       Date.now() - 9 * 86400000,
     );

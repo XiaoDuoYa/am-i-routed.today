@@ -3,7 +3,7 @@
 A local Dubias fingerprint probe for Codex and an opt-in community dashboard.
 [Community dashboard](https://am-i-routed.xiaoduoya0117.workers.dev/) · [Illustrative demo](https://am-i-routed.xiaoduoya0117.workers.dev/?demo)
 
-Select the requested model and use **Check my Codex** to copy a one-time check prompt. No hosted service is required for local use. The mask is a joke. The dashboard compares fingerprints, not intelligence. A high mismatch rate is a reason to investigate and cannot establish that requests were rerouted.
+Select the requested model and use **Check my Codex** to copy a prompt for one check or persistent monitoring. The prompt asks Codex to download /air-client.tgz, verify /air-client.sha256, review the code and install locked dependencies with scripts disabled. No GitHub access is required. The checksum detects inconsistent downloads, not a compromised origin. A one-time check samples the current conversation. Persistent checks depend on trusted hooks and permitted delegation and sample a subagent. No hosted service is required for local use. The mask is a joke. The dashboard compares fingerprints, not intelligence. A high mismatch rate is a reason to investigate and cannot establish that requests were rerouted.
 
 ## Run locally
 
@@ -29,12 +29,12 @@ Open http://127.0.0.1:8787/ for real local data or http://127.0.0.1:8787/?demo f
 
 Off by default. To opt into a local dashboard, run `node air.js telemetry http://127.0.0.1:8787`. Use `node air.js telemetry off` to stop. An HTTPS origin may be substituted for a trusted server. Disabling does not retract prior records. AIR_HOME overrides the settings directory.
 
-Only ranked startup/compact samples are eligible. A submission includes the configured target, top prediction, trigger, reference build time and a per-install tag that rotates at UTC midnight. The server assigns the time bucket and keeps the first result per tag, bucket and target. Manual checks and retries stay local. Numeric replies pass through Codex and its tool transcript and may be retained there. This server receives no number lists, prompts, repository files or credentials. The network endpoint can see IP addresses. This app uses peer addresses only for in-memory throttling. Check proxy logs separately.
+Only ranked startup/compact samples affect the automatic verdict. A submission includes the configured target, top prediction, trigger, reference build time and a per-install tag that rotates at UTC midnight. The server assigns the time bucket and keeps the first result per tag, bucket and target. Manual MCP checks and retries stay local. The one-time CLI can send a ranked result with explicit --share-once and an origin. This does not enable ongoing telemetry. Its separate deduplication key stays in AIR_HOME. Manual counts include the current partial bucket and refresh within the dashboard cache cycle. Numeric replies pass through Codex and its tool transcript and may be retained there. This server receives no number lists, prompts, repository files or credentials. The network endpoint can see IP addresses. This app uses peer addresses only for in-memory throttling. Check proxy logs separately.
 
 ## Interpretation and release limits
 
 - [Dubias](https://github.com/Ikaleio/dubias) SDK and reference data are pinned via npm. One challenge provides a partial ranking without calibrated confidence. The CLI uses local reference data. A subagent may take a different route from its parent. A mismatch cannot establish identity, routing, or performance degradation.
-- Automatic reports are voluntary and unauthenticated. They count checks, not people. Reasons are client-declared. The service rejects unknown fields, incompatible banks, and manual or retry reasons. A minimum of 20 checks and a 90% match threshold are UI heuristics. Counts can be manipulated. Review edge rate limiting, ingestion abuse, retention and reverse proxy settings before exposing the service publicly. Use one persistent SQLite instance for the local server.
+- Automatic reports are voluntary and unauthenticated. They count checks, not people. Reasons are client-declared. The service rejects unknown fields, incompatible banks, and retry reasons. A minimum of 20 checks and a 90% match threshold are UI heuristics. Counts can be manipulated. Review edge rate limiting, ingestion abuse, retention and reverse proxy settings before exposing the service publicly. Use one persistent SQLite instance for the local server.
 - The local server fetches announcements every 15 minutes from [Codex Resets](https://codex-resets.com/api/docs). Missing data leaves the previous cache intact. Each event excludes its own 15-minute interval and compares the hour on each side. Only windows with at least 20 observations on each side get a delta. Different cohorts may contribute before and after. The announcement time is not an account-specific reset timestamp.
 - The tests use a synthetic numeric fixture and an isolated local server. No live model, account or deployment is exercised.
 
@@ -42,7 +42,7 @@ Only ranked startup/compact samples are eligible. A submission includes the conf
 
 Run `npm run build` to embed only the allowlisted web assets and pinned model metadata in dist/worker.js. Apply schema.sql to a fresh D1 database. Upload the built ES module with D1 binding DB and a rate limit binding LIMIT (30 submissions per IP per 60 seconds per location). Do not upload the local SQLite file or your settings. Reset refresh and retention cleanup run on demand once per 15-minute bucket on API activity. After idle periods the cached announcements can lag until the next request. No scheduled trigger is required.
 
-Opt into the hosted dashboard with `node air.js telemetry https://am-i-routed.xiaoduoya0117.workers.dev` after setup. Manual tests do not contribute. Use `node air.js telemetry off` to disable future reports.
+Opt into the hosted dashboard with `node air.js telemetry https://am-i-routed.xiaoduoya0117.workers.dev` after setup. Manual results never affect the automatic verdict. Use `node air.js telemetry off` to disable future reports.
 
 ## License
 

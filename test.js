@@ -25,7 +25,7 @@ test("only first opt-in result per model and bucket counts", () => {
   assert.equal(ingest(db, row, time + step), 1);
   for (const bad of [
     { reason: "retry" },
-    { reason: "manual" },
+    { reason: "unknown" },
     { text: "sensitive" },
     { version: "old" },
     { prediction: "fake" },
@@ -185,4 +185,20 @@ test("share links preserve the selected snapshot and mention Tibo only on reques
     ).status,
     404,
   );
+});
+test("manual reports deduplicate separately and never affect automatic results", () => {
+  const db = database(),
+    time = Date.now();
+  const manual = { ...row, reason: "manual" };
+  assert.equal(ingest(db, manual, time), 1);
+  assert.equal(ingest(db, manual, time), 0);
+  const data = report(db, target, time + step);
+  assert.equal(data.rows.length, 0);
+  assert.equal(data.manual.length, 1);
+  assert.equal(data.manual[0].n, 1);
+  assert.equal(data.manual[0].hits, 0);
+  assert(!JSON.stringify(data).includes(row.client));
+  assert.equal(ingest(db, row, time), 1);
+  assert.equal(report(db, target, time + step).rows.length, 1);
+  db.close();
 });

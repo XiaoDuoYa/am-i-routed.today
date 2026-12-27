@@ -25,11 +25,77 @@ const cmd = process.argv[2],
   arg = process.argv[3];
 const save = (s) =>
   writeFileSync(config, JSON.stringify(s, null, 2) + "\n", { mode: 0o600 });
-mkdirSync(home, { recursive: true, mode: 0o700 });
+if (!["challenge", "score"].includes(cmd))
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+const jobFile = new URL("./.air-once.json", import.meta.url);
+function endpointFor(origin) {
+  const u = new URL(origin);
+  if (
+    u.protocol !== "https:" &&
+    !(u.protocol === "http:" && ["localhost", "127.0.0.1"].includes(u.hostname))
+  )
+    throw Error("Use HTTPS or local HTTP");
+  return u.origin + "/api/report";
+}
+function onceKey() {
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const file = join(home, "manual.key");
+  if (!existsSync(file))
+    writeFileSync(file, randomBytes(32).toString("hex"), {
+      flag: "wx",
+      mode: 0o600,
+    });
+  return readFileSync(file, "utf8");
+}
 const quote = (s) => "'" + s.replaceAll("'", "'\\''") + "'";
 const script =
   quote(process.execPath) + " " + quote(fileURLToPath(import.meta.url));
-if (cmd === "setup") {
+if (cmd === "challenge") {
+  if (!models.includes(arg)) throw Error("Unknown target");
+  const { prompt, expected_count } = generateChallenges(1)[0];
+  writeFileSync(
+    jobFile,
+    JSON.stringify({ target: arg, expected_count, start: Date.now() }),
+    { mode: 0o600 },
+  );
+  print({ target: arg, expected_count, prompt });
+} else if (cmd === "score") {
+  const job = JSON.parse(readFileSync(jobFile, "utf8"));
+  if (Date.now() - job.start > 900000 || !models.includes(job.target))
+    throw Error("Expired or invalid challenge");
+  let text = "";
+  process.stdin.setEncoding("utf8");
+  for await (const part of process.stdin) {
+    text += part;
+    if (text.length > 6000) throw Error("Reply too long");
+  }
+  if (!/^[0-9,，\s]+$/.test(text)) throw Error("Only integer replies accepted");
+  const detector = await offline();
+  const out = detector.analyze([
+    { text: text.replaceAll("，", ","), expected_count: job.expected_count },
+  ]);
+  const prediction = out.prediction || null;
+  const result = {
+    target: job.target,
+    prediction,
+    ranking: !prediction
+      ? "inconclusive"
+      : prediction === job.target
+        ? "match"
+        : "mismatch",
+    telemetry: "skipped",
+  };
+  if (arg === "--share-once" && prediction) {
+    const endpoint = endpointFor(process.argv[4]);
+    result.telemetry = await send(
+      { target: job.target, key: onceKey(), endpoint },
+      "manual",
+      prediction,
+      true,
+    );
+  }
+  print(result);
+} else if (cmd === "setup") {
   const target = arg || "gpt-6.3-astra";
   if (!models.includes(target)) throw Error("Unknown target");
   const old = settings();
@@ -105,14 +171,14 @@ if (cmd === "setup") {
 } else if (cmd === "mcp") setImmediate(serve);
 else
   console.log(
-    "node air.js setup [target] | mcp | hook | history | telemetry <origin|off>",
+    "node air.js challenge <target> | score [--share-once <origin>] | setup [target] | mcp | hook | history | telemetry <origin|off>",
   );
 
-async function send(s, reason, prediction) {
+async function send(s, reason, prediction, once = false) {
   if (
     !s.endpoint ||
     !s.key ||
-    !["startup", "compact"].includes(reason) ||
+    !(once ? reason === "manual" : ["startup", "compact"].includes(reason)) ||
     !models.includes(prediction)
   )
     return "skipped";

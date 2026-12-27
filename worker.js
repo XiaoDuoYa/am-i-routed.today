@@ -21,6 +21,10 @@ async function sync(db, now) {
     .prepare("DELETE FROM events WHERE bucket<?")
     .bind(Date.now() - 9 * 86400000)
     .run();
+  await db
+    .prepare("DELETE FROM manual_checks WHERE bucket<?")
+    .bind(Date.now() - 9 * 86400000)
+    .run();
   const response = await fetch("https://codex-resets.com/api/v1/resets", {
     signal: AbortSignal.timeout(8500),
   });
@@ -89,7 +93,7 @@ async function handle(req, env, ctx) {
       !models.includes(row.target) ||
       !models.includes(row.prediction) ||
       row.version !== version ||
-      !["startup", "compact"].includes(row.reason) ||
+      !["startup", "compact", "manual"].includes(row.reason) ||
       typeof row.client !== "string" ||
       !/^[a-f0-9]{32}$/.test(row.client) ||
       Object.keys(row).length !== 5
@@ -97,13 +101,28 @@ async function handle(req, env, ctx) {
       return json({}, 400);
     ctx.waitUntil(sync(env.DB, now));
     const result = await env.DB.prepare(
-      "INSERT OR IGNORE INTO events VALUES(?,?,?,?,?)",
+      row.reason === "manual"
+        ? "INSERT OR IGNORE INTO manual_checks VALUES(?,?,?,?,?)"
+        : "INSERT OR IGNORE INTO events VALUES(?,?,?,?,?)",
     )
       .bind(now, row.client, row.target, row.prediction, row.reason)
       .run();
     return json({ accepted: result.meta.changes === 1 });
   }
   if (!["GET", "HEAD"].includes(req.method)) return json({}, 405);
+  if (path === "/air-client.tgz" || path === "/air-client.sha256") {
+    const checksum = path.endsWith("sha256");
+    const content = checksum
+      ? clientHash
+      : Uint8Array.from(atob(clientBundle), (c) => c.charCodeAt(0));
+    return new Response(req.method === "HEAD" ? null : content, {
+      headers: {
+        ...headers,
+        "content-type": checksum ? "text/plain" : "application/gzip",
+        "cache-control": "no-store",
+      },
+    });
+  }
   async function getStats(target, hours, stamp) {
     const key = [target, hours, stamp];
     const read = env.DB.prepare(snapshotRead).bind(...key);
@@ -153,14 +172,23 @@ async function handle(req, env, ctx) {
     const cached = await caches.default.match(key);
     if (cached) return cached;
     ctx.waitUntil(sync(env.DB, now));
-    const [rows, resets] = await env.DB.batch([
+    const [rows, resets, manual] = await env.DB.batch([
       env.DB.prepare(
         "SELECT bucket,prediction,count(*) n FROM events WHERE target=? AND bucket>=? AND bucket<? GROUP BY bucket,prediction ORDER BY bucket",
       ).bind(target, now - 8 * 86400000, now),
       env.DB.prepare("SELECT * FROM resets ORDER BY time DESC LIMIT 12"),
+      env.DB.prepare(
+        "SELECT bucket,count(*) n,sum(prediction=target) hits FROM manual_checks WHERE target=? AND bucket>=? GROUP BY bucket",
+      ).bind(target, now - 8 * 86400000),
     ]);
     const response = Response.json(
-      { now, rows: rows.results, resets: resets.results, version },
+      {
+        now,
+        rows: rows.results,
+        resets: resets.results,
+        manual: manual.results,
+        version,
+      },
       { headers: { ...headers, "cache-control": "public,max-age=60" } },
     );
     ctx.waitUntil(caches.default.put(key, response.clone()));
