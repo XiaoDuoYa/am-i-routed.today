@@ -20,8 +20,8 @@ let unmasked = false,
 function verdict(s) {
   if (s.n < 20) return t("Too early to tell.", "还得再等等");
   return s.match >= 90
-    ? t("Looks good!", "看着没降智！")
-    : t("Seems off!", "疑似降智！");
+    ? t("No sign of it!", "没看出换模！")
+    : t("Possible switch!", "疑似换模！");
 }
 function punchline(good) {
   return good
@@ -222,7 +222,7 @@ function overview() {
 <button class="actor" aria-pressed="${unmasked}" aria-label="${t("Astra and Luna mask joke", "Astra 和 Luna 面具彩蛋")}">
 <img src="${good ? "astra.svg" : "luna.svg"}" alt=""><img class="sky" src="sky.svg" alt="">
 <span class="psst"></span></button>
-<div class="kicker">${t("Is " + name(target) + " acting strange?", "大家的 " + name(target) + " 今天降智了吗？")}</div>
+<div class="kicker">${t("Are " + name(target) + " users being rerouted?", "大家选的 " + name(target) + " 被换掉了吗？")}</div>
 <h1><span>${title}</span></h1>
 <p>${ok ? t(`In the last ${windowLabel}, <b>${pct(s.match)}</b> of community checks<br>matched the expected fingerprint.`, `过去 ${windowLabel}，社区指纹匹配率为 <b>${pct(s.match)}</b>。`) : t("We need 20 community checks to call it.", "攒够 20 次社区检测，再来下结论。")}</p>
 <button class="outline" id="share">${ok ? t("Share this ↗", "分享这一刻 ↗") : t("See a demo ↗", "看看演示 ↗")}</button>
@@ -243,15 +243,15 @@ function overview() {
 function method() {
   return `<section class="page"><h1>${t("How it works", "检测原理")}</h1><h3>01 / Dubias</h3><p>${t("A separate Codex agent answers an integer challenge. Dubias ranks its output against a fixed reference bank. A mismatch means another fingerprint ranked first. It cannot identify the backend, measure intelligence or verify the parent thread.", "独立的 Codex 子代理回答整数挑战，Dubias 将其与固定参考库对比。其他指纹排名第一即为不匹配。这无法证明后端身份、量化智力或验证主会话。")}</p><a href="https://github.com/Ikaleio/dubias">Dubias ↗</a> · ${data.version || "DEMO"}
  <h3>02 / ${t("Sampling", "采样")}</h3><p>${t("Only opt-in startup and post-compaction checks count. Each installation contributes at most one first result per target per 15 minutes. We exclude manual checks, retries and unranked samples. These self-selected, unauthenticated reports can be biased or spoofed. Stable means at least 90% matched across 20 or more checks, a display rule only.", "仅纳入自愿上报的新会话和压缩后检测。每个安装端、每个目标模型每 15 分钟只计首条排名结果。手动检测、复测、无排名样本均排除。自选样本存在偏差，未经认证的上报也可能被伪造。至少 20 条且匹配率达 90% 时标记稳定，仅作为展示规则。")}</p>
- <h3>03 / ${t("Reset timing", "重置时间")}</h3><p>${t("We skip the 15-minute interval containing the announcement and compare four full intervals on either side, requiring 20 reports per side. Announcement times may differ from account resets. Association does not establish cause.", "跳过公告所在的 15 分钟，前后各取四个完整区间，每侧至少 20 条。公告时间可能与账户到账不同，相关性不代表因果。")}</p><p>${t("Reports include a rotating installation tag, target, top match, trigger and bank version. Raw reports expire after about nine days. No prompts, code or numbers are sent to this site.", "上报包含轮换安装标识、目标、首位指纹、触发类型与库版本。约九天后删除记录。本站不接收对话、代码或数字序列。")}</p></section>`;
+ <h3>03 / ${t("Reset timing", "重置时间")}</h3><p>${t("We skip the 15-minute interval containing the announcement and compare four full intervals on either side, requiring 20 reports per side. Announcement times may differ from account resets. Association does not establish cause.", "跳过公告所在的 15 分钟，前后各取四个完整区间，每侧至少 20 条。公告时间可能与账户到账不同，相关性不代表因果。")}</p><p>${t("Reports include a rotating installation tag, target, top match, trigger and bank version. Reports older than nine days are cleaned up on the next refresh. No prompts, code or numbers are sent to this site.", "上报包含轮换安装标识、目标、首位指纹、触发类型与库版本。刷新时清理九天前的记录。本站不接收对话、代码或数字序列。")}</p></section>`;
 }
 function render() {
   page = location.hash.slice(1) || "overview";
   document.documentElement.lang = zh ? "zh-CN" : "en";
   $("#lang").textContent = zh ? "EN" : "中文";
   $(".intro").innerHTML = t(
-    "Is it just you? Check what other <strong>Codex</strong> users are seeing.",
-    "是我多心了，还是大家的 <strong>Codex</strong> 都变笨了？",
+    "Does <strong>Codex</strong> feel less capable today? See if others are getting routed to a different model.",
+    "感觉 <strong>Codex</strong> 降智了？看看大家是不是也被换了模型。",
   );
   $("#install").textContent = t("✧  Check my Codex", "✧  测测我的 Codex");
   $("nav").innerHTML = ["overview", "resets", "method"]
@@ -450,7 +450,12 @@ async function share(s) {
     "600 SIZEpx monospace",
     "#62584a",
   );
-  print("am-i-routed.today", 55, 578, 38);
+  print(
+    location.protocol === "https:" ? location.hostname : "Am I Routed Today?",
+    55,
+    578,
+    33,
+  );
   if (face.naturalWidth) g.drawImage(face, 620, 126, 570, 503);
   if (mask.naturalWidth) {
     g.save();

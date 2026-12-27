@@ -1,8 +1,10 @@
 {
   "name": "am-i-routed",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
+    "build": "node build.js",
     "start": "node server.js",
     "test": "node --test",
     "air": "node air.js"
