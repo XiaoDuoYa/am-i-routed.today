@@ -112,7 +112,7 @@ if (cmd === "challenge") {
       " mcp",
   );
   console.log(
-    "2. Merge into ~/.codex/hooks.json, then review and trust via /hooks:",
+    "2. Merge into ~/.codex/hooks.json, then review Air in desktop Settings > Hooks (CLI only: /hooks):",
   );
   console.log(
     JSON.stringify(

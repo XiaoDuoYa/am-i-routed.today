@@ -1364,3 +1364,6 @@ article:has(.modes) textarea{height:clamp(94px,19vh,170px);margin:15px 0;word-br
 #preview{margin-top:14px;font-size:14px;cursor:pointer}
 .copybar{margin-top:18px;flex-wrap:wrap}
 #copy:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+#help{margin-top:14px;font-size:14px;line-height:1.55}
+#help summary,#help-copy{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#help blockquote{margin:10px 0;padding:10px;background:#fff2c9;border-radius:10px}
