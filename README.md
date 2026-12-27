@@ -3,7 +3,7 @@
 A local Dubias fingerprint probe for Codex and an opt-in community dashboard.
 [Community dashboard](https://am-i-routed.xiaoduoya0117.workers.dev/) · [Illustrative demo](https://am-i-routed.xiaoduoya0117.workers.dev/?demo)
 
-Select the requested model and use **Check my Codex** to copy a prompt for one check or persistent monitoring. The prompt asks Codex to download /air-client.tgz, verify /air-client.sha256, review the code and install locked dependencies with scripts disabled. No GitHub access is required. The checksum detects inconsistent downloads, not a compromised origin. A one-time check samples the current conversation. Persistent checks depend on trusted hooks and permitted delegation and sample a subagent. No hosted service is required for local use. The mask is a joke. The dashboard compares fingerprints, not intelligence. A high mismatch rate is a reason to investigate and cannot establish that requests were rerouted.
+Select the requested model and use **Check my Codex** to copy a prompt for one check or persistent monitoring. The prompt asks Codex to download /air-client.tgz, verify /air-client.sha256, review the code and install locked dependencies with scripts disabled. No GitHub access is required. The checksum detects inconsistent downloads, not a compromised origin. A one-time check samples the current conversation. Default monitoring uses global Codex instructions and MCP. It requests a check in fresh chats and after detectable compactions, using a subagent when permitted or the main chat otherwise. Instructions are best effort and consume quota. The first check runs locally. Hook review applies only to the advanced option. No hosted service is required for local use. The mask is a joke. The dashboard compares fingerprints, not intelligence. A high mismatch rate is a reason to investigate and cannot establish that requests were rerouted.
 
 ## Run locally
 
@@ -19,11 +19,11 @@ Open http://127.0.0.1:8787/ for real local data or http://127.0.0.1:8787/?demo f
 
 ## Connect a local Codex client
 
-1. Run `node air.js setup gpt-6.3-astra`. This writes a target and a random installation key under ~/.am-i-routed. It prints the exact registration command and hook snippet for this checkout. Keep the checkout in place.
+1. Run `node air.js setup gpt-6.3-astra --agents --telemetry off`. This writes a target and a random installation key under ~/.am-i-routed. It prints the registration command and backs up and updates the marked block in the active global AGENTS.md or nonempty AGENTS.override.md under CODEX_HOME (default ~/.codex). When migrating, remove only verified old Air hook commands after backing up their config. Keep the checkout in place.
 2. Run the printed `codex mcp add` command. For manual use, ask Codex to call air_challenge with reason manual, select the requested integers directly and pass them with the challenge ID to air_score in the same MCP session.
-3. Optional automation costs Codex quota. Merge the printed SessionStart entry into ~/.codex/hooks.json, preserving any existing hooks. Review the exact Air command in desktop Settings > Hooks or Review hooks (CLI only: /hooks). If correct, trust this entry and open a fresh chat. The hook requests one subagent for startup or compact when delegation is allowed. A mismatch requests two follow-ups. Review tool activity to verify execution. Hook context is advisory. It cannot force sampling or pause work. Different hosts may restrict delegation or hooks.
+3. Open a new chat to load the instructions. To switch to advanced hooks, run setup with --hook instead of --agents. This removes the marked block. Merge the printed SessionStart entry into ~/.codex/hooks.json, preserving any existing hooks. Review the exact Air command in desktop Settings > Hooks or Review hooks (CLI only: /hooks). If correct, trust this entry and open a fresh chat. The hook requests one subagent for startup or compact when delegation is allowed. A mismatch requests two follow-ups. Review tool activity to verify execution. Hook context is advisory. It cannot force sampling or pause work. Different hosts may restrict delegation or hooks.
 4. Run `node air.js history` for the last 30 results. The local JSONL history contains no challenge answers. Rerun setup if you change your requested model. The target is configured manually.
-5. Remove the hook entry and run `codex mcp remove air` to disconnect. Local settings and history stay under ~/.am-i-routed until you remove them.
+5. Run `node air.js remove-rules` to remove the Air block and stop reporting. Remove any Air hook entry and run `codex mcp remove air` to disconnect. Local settings and history stay under ~/.am-i-routed until you remove them.
 
 ## Telemetry and privacy
 

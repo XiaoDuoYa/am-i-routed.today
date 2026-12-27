@@ -1,6 +1,8 @@
 import { randomBytes, createHmac, randomUUID } from "node:crypto";
 import {
   mkdirSync,
+  lstatSync,
+  renameSync,
   existsSync,
   readFileSync,
   writeFileSync,
@@ -50,6 +52,80 @@ function onceKey() {
 const quote = (s) => "'" + s.replaceAll("'", "'\\''") + "'";
 const script =
   quote(process.execPath) + " " + quote(fileURLToPath(import.meta.url));
+const startMarker = "<!-- am-i-routed:begin -->";
+const endMarker = "<!-- am-i-routed:end -->";
+const rules = [
+  startMarker,
+  "### Am I Routed (optional)",
+  "Only in the main conversation, before the first task of a new chat or when resuming after a clearly indicated context compaction, try one Air MCP check per event. Skip if already checked, an Air SessionStart instruction is present, monitoring is being configured or removed, the user opts out, or Air is unavailable. Never repeat on ordinary turns or block the task on failure.",
+  'Call air_challenge with reason "startup" for a new chat or "compact" after compaction. If delegation is allowed, have one fresh inherited-model subagent perform both calls instead, without sharing task context. The answering model selects the integers itself without generators and submits only the returned id and its numbers as reply to air_score. Never send user data. Automatic summaries follow the local telemetry setting. Mention mismatches briefly as fingerprint estimates, identifying the sampled agent. For explicit on-demand checks use "manual" only.',
+  endMarker,
+].join("\n");
+function configureRules(enable) {
+  const dir = process.env.CODEX_HOME || join(homedir(), ".codex");
+  const regular = join(dir, "AGENTS.md"),
+    override = join(dir, "AGENTS.override.md");
+  const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : "");
+  const active = read(override).trim() ? override : regular;
+  const edits = [];
+  for (const file of [regular, override]) {
+    const before = read(file);
+    const first = before.indexOf(startMarker),
+      last = before.indexOf(endMarker);
+    const wanted = enable && file === active;
+    if (first < 0 && last < 0 && !wanted) continue;
+    if (
+      first !== before.lastIndexOf(startMarker) ||
+      last !== before.lastIndexOf(endMarker) ||
+      first < 0 !== last < 0 ||
+      last < first
+    )
+      throw Error("Ambiguous Air markers: " + file);
+    const newline = before.includes("\r\n") ? "\r\n" : "\n";
+    const block = rules.replaceAll("\n", newline);
+    let after;
+    if (first < 0)
+      after =
+        before +
+        (before && !before.endsWith("\n") ? newline : "") +
+        block +
+        newline;
+    else {
+      const rest = before.slice(last + endMarker.length);
+      after =
+        before.slice(0, first) +
+        (wanted ? block + rest : rest.replace(/^\r?\n/, ""));
+    }
+    if (before === after) continue;
+    if (
+      before.includes("\uFFFD") ||
+      before.includes("\0") ||
+      lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()
+    )
+      throw Error("Review global instruction file manually: " + file);
+    edits.push({ file, before, after });
+  }
+  for (const { file, before, after } of edits) {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (read(file) !== before) throw Error("Instructions changed during setup");
+    if (before)
+      writeFileSync(file + ".air-" + randomUUID() + ".bak", before, {
+        flag: "wx",
+        mode: 0o600,
+      });
+    const temp = file + "." + randomUUID() + ".tmp";
+    writeFileSync(temp, after, {
+      flag: "wx",
+      mode: lstatSync(file, { throwIfNoEntry: false })?.mode & 0o777 || 0o600,
+    });
+    renameSync(temp, file);
+  }
+  console.log(
+    enable
+      ? "Air instructions: " + active
+      : "Air instructions removed if present.",
+  );
+}
 if (cmd === "challenge") {
   if (!models.includes(arg)) throw Error("Unknown target");
   const { prompt, expected_count } = generateChallenges(1)[0];
@@ -99,11 +175,19 @@ if (cmd === "challenge") {
   const target = arg || "gpt-6.3-astra";
   if (!models.includes(target)) throw Error("Unknown target");
   const old = settings();
-  if (process.argv.length > 4) {
-    if (process.argv[4] !== "--telemetry" || process.argv.length !== 6)
+  const args = process.argv.slice(4);
+  const mode = ["--agents", "--hook"].includes(args[0])
+    ? args.shift().slice(2)
+    : null;
+  if (args.length) {
+    if (args[0] !== "--telemetry" || args.length !== 2)
       throw Error("Expected --telemetry <origin|off>");
-    if (process.argv[5] === "off") delete old.endpoint;
-    else old.endpoint = endpointFor(process.argv[5]);
+    if (args[1] === "off") delete old.endpoint;
+    else old.endpoint = endpointFor(args[1]);
+  }
+  if (mode) {
+    configureRules(mode === "agents");
+    old.mode = mode;
   }
   save({ ...old, target, key: old.key || randomBytes(32).toString("hex") });
   console.log(
@@ -111,28 +195,36 @@ if (cmd === "challenge") {
       script +
       " mcp",
   );
-  console.log(
-    "2. Merge into ~/.codex/hooks.json, then review Air in desktop Settings > Hooks (CLI only: /hooks):",
-  );
-  console.log(
-    JSON.stringify(
-      {
-        hooks: {
-          SessionStart: [
-            {
-              matcher: "^(startup|compact)$",
-              hooks: [{ type: "command", command: script + " hook" }],
-            },
-          ],
+  if (old.mode === "hook") {
+    console.log(
+      "2. Merge into ~/.codex/hooks.json, then review Air in desktop Settings > Hooks (CLI only: /hooks):",
+    );
+    console.log(
+      JSON.stringify(
+        {
+          hooks: {
+            SessionStart: [
+              {
+                matcher: "^(startup|compact)$",
+                hooks: [{ type: "command", command: script + " hook" }],
+              },
+            ],
+          },
         },
-      },
-      null,
-      2,
-    ),
-  );
+        null,
+        2,
+      ),
+    );
+  }
   console.log(
-    "Subagent checks consume quota. Telemetry: " + (old.endpoint || "off"),
+    "Air checks consume quota. Telemetry: " + (old.endpoint || "off"),
   );
+} else if (cmd === "remove-rules") {
+  configureRules(false);
+  const s = settings();
+  delete s.endpoint;
+  s.mode = "off";
+  save(s);
 } else if (cmd === "telemetry") {
   const s = settings();
   if (!s.key) throw Error("Run setup first");
@@ -162,6 +254,7 @@ if (cmd === "challenge") {
   for await (const chunk of process.stdin) parts.push(chunk);
   const event = JSON.parse(Buffer.concat(parts));
   if (
+    !["agents", "off"].includes(settings().mode) &&
     ["startup", "compact"].includes(event.source) &&
     !event.agent_id &&
     !event.agent_type
@@ -177,7 +270,7 @@ if (cmd === "challenge") {
 } else if (cmd === "mcp") setImmediate(serve);
 else
   console.log(
-    "node air.js challenge <target> | score [--share-once <origin>] | setup [target] [--telemetry <origin|off>] | mcp | hook | history | telemetry <origin|off>",
+    "node air.js challenge <target> | score [--share-once <origin>] | setup [target] [--agents|--hook] [--telemetry <origin|off>] | remove-rules | mcp | hook | history | telemetry <origin|off>",
   );
 
 async function send(s, reason, prediction, once = false) {
@@ -220,7 +313,7 @@ const tools = [
   {
     name: "air_challenge",
     description:
-      "Get one Dubias number challenge. For an on-demand check use manual. Use retry for confirmation. Automatic reasons are reserved for a SessionStart check.",
+      "Get one Dubias number challenge. For an on-demand check use manual. Use retry for confirmation. Automatic reasons are reserved for new chats and compactions.",
     inputSchema: {
       type: "object",
       properties: {

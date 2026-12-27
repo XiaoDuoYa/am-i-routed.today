@@ -1367,3 +1367,7 @@ article:has(.modes) textarea{height:clamp(94px,19vh,170px);margin:15px 0;word-br
 #help{margin-top:14px;font-size:14px;line-height:1.55}
 #help summary,#help-copy{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 #help blockquote{margin:10px 0;padding:10px;background:#fff2c9;border-radius:10px}
+#advanced{font-size:14px;line-height:1.6;margin:0 0 14px}
+#advanced summary,#advanced label{cursor:pointer}
+#advanced label{display:block;padding:8px 0}
+#advanced:has(:checked) summary{font-weight:800}

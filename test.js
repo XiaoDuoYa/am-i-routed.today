@@ -4,7 +4,7 @@ import { database, app, ingest, report, step, importResets } from "./server.js";
 import { bank } from "./detector.js";
 import { execFileSync, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -205,4 +205,46 @@ test("manual reports deduplicate separately and never affect automatic results",
   assert.equal(ingest(db, row, time), 1);
   assert.equal(report(db, target, time + step).rows.length, 1);
   db.close();
+});
+test("global Air rules survive upgrades, respect overrides and exclude hooks", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "air-rules-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const env = {
+    ...process.env,
+    CODEX_HOME: home,
+    AIR_HOME: join(home, "settings"),
+  };
+  const run = (args, input = "") =>
+    execFileSync(process.execPath, ["air.js", ...args], {
+      env,
+      input,
+      encoding: "utf8",
+    });
+  const install = ["setup", target, "--agents", "--telemetry", "off"];
+  const hook = () => run(["hook"], '{"source":"startup"}');
+  const base = join(home, "AGENTS.md"),
+    override = join(home, "AGENTS.override.md");
+  const read = (p) => readFileSync(p, "utf8");
+  writeFileSync(base, "My rules\n");
+  assert.doesNotMatch(run(install), /Merge into/);
+  const before = read(base);
+  assert.match(before, /My rules\n<!-- am-i-routed:begin/);
+  assert.match(before, /air_challenge/);
+  assert.equal(hook(), "");
+  run(install);
+  assert.equal(read(base), before);
+  writeFileSync(override, "Other rules\r\n");
+  run(install);
+  assert.equal(read(base), "My rules\n");
+  assert.match(read(override), /air_score/);
+  assert.match(
+    run(["setup", target, "--hook", "--telemetry", "off"]),
+    /SessionStart/,
+  );
+  assert.equal(read(override), "Other rules\r\n");
+  assert.match(hook(), /air_challenge/);
+  run(install);
+  run(["remove-rules"]);
+  assert.equal(read(override), "Other rules\r\n");
+  assert.equal(hook(), "");
 });

@@ -209,7 +209,7 @@ ${demo ? "" : `<div class="manual-line"><div><strong>${t("Manual checks", "手�
  <div class="divider"><a class="link" href="#method">${t("How fingerprints work →", "了解指纹识别 →")}</a></div></section></div>${events()}`;
 }
 function method() {
-  return `<section class="page"><h1>${t("How it works", "检测原理")}</h1><h3>01 / Dubias</h3><p>${t("A separate Codex agent answers an integer challenge. Dubias ranks its output against a fixed reference bank. A mismatch means another fingerprint ranked first. It cannot identify the backend, measure intelligence or verify the parent thread.", "独立的 Codex 子代理回答整数挑战，Dubias 将其与固定参考库对比。其他指纹排名第一即为不匹配。这无法证明后端身份、量化智力或验证主会话。")}</p><a href="https://github.com/Ikaleio/dubias">Dubias ↗</a> · ${data.version || "DEMO"}
+  return `<section class="page"><h1>${t("How it works", "检测原理")}</h1><h3>01 / Dubias</h3><p>${t("The current chat or a Codex subagent answers an integer challenge. Dubias ranks its output against a fixed reference bank. A mismatch means another fingerprint ranked first. It cannot identify the backend, measure intelligence or verify the parent thread.", "当前对话或 Codex 子代理回答整数挑战，Dubias 将其与固定参考库对比。其他指纹排名第一即为不匹配。这无法证明后端身份、量化智力或验证主会话。")}</p><a href="https://github.com/Ikaleio/dubias">Dubias ↗</a> · ${data.version || "DEMO"}
  <h3>02 / ${t("Sampling", "采样")}</h3><p>${t("Only opt-in startup and post-compaction checks count. Each installation contributes at most one first result per target per 15 minutes. Opt-in manual checks appear in a separate tally. Retries and unranked checks are excluded. These self-selected, unauthenticated reports can be biased or spoofed. Stable means at least 90% matched across 20 or more checks, a display rule only.", "仅纳入自愿上报的新会话和压缩后检测。每个安装端、每个目标模型每 15 分钟只计首条排名结果。自愿分享的手动检测单独计数。复测和无排名样本不计入。自选样本存在偏差，未经认证的上报也可能被伪造。至少 20 条且匹配率达 90% 时标记稳定，仅作为展示规则。")}</p>
  <h3>03 / ${t("Reset timing", "重置时间")}</h3><p>${t("We skip the 15-minute interval containing the announcement and compare four full intervals on either side, requiring 20 reports per side. Announcement times may differ from account resets. Association does not establish cause.", "跳过公告所在的 15 分钟，前后各取四个完整区间，每侧至少 20 条。公告时间可能与账户到账不同，相关性不代表因果。")}</p><p>${t("Reports include a rotating installation tag, target, top match, trigger and bank version. Reports older than nine days are cleaned up on the next refresh. No prompts, code or numbers are sent to this site.", "上报包含轮换安装标识、目标、首位指纹、触发类型与库版本。刷新时清理九天前的记录。本站不接收对话、代码或数字序列。")}</p></section>`;
 }
@@ -317,7 +317,8 @@ $("#install").onclick = () => {
  <p id="scope"></p>
  <label class="opt"><input type="radio" name="sharing" id="opt"><span><strong id="consent"></strong><small>${t("Sends the target, top match, trigger, bank version and daily tag to this site. No prompts, numbers or code.", "只发目标模型、首位指纹、触发方式、库版本和每日轮换标识。本站不接收对话、数字序列或代码。")}</small></span></label>
  <label class="opt local"><input type="radio" name="sharing" id="local"><strong>${t("Keep results on this device", "仅在本地检测，不上传")}</strong></label>
- <details id="help"><summary>${t("Already installed? Finish setup", "已安装？点这里看怎么启用")}</summary><p>${t("Open Codex Settings → Hooks or choose Review hooks near the chat box. Check that SessionStart runs your installed air.js with the hook argument. Trust only that entry if it matches, then open a new chat.", "打开 Codex 设置 → Hooks，或点输入框旁的「审核钩子」。找到 SessionStart，确认命令指向刚安装的 air.js 且末尾是 hook，只信任这一条，再开新对话。")}</p><p>${t("Missing? Paste this into the installation chat:", "找不到入口？把这句话发回安装时的对话。")}</p><blockquote id="rescue">${t("Use my existing Am I Routed installation to check this chat locally now. Check whether automatic monitoring has actually run. If pending, check my Codex version and settings and give me just the next click. No reinstall, uploads or automatic trust.", "用已安装的 Am I Routed 在本地测一下当前对话，再查常驻监测有没有实际触发。若未触发，检查我的 Codex 版本和配置，只告诉我下一步点哪里。不要重装、上传或替我信任。")}</blockquote><button id="help-copy">${t("Copy help prompt", "复制排查提示词")}</button></details>
+ <details id="advanced"><summary>${t("Advanced options", "高级选项")}</summary><label><input id="hook-mode" type="checkbox"> ${t("Use SessionStart hooks instead (requires review)", "改用 SessionStart Hook（需要手动审核）")}</label></details>
+ <details id="help"><summary>${t("Already installed?", "已经安装过？")}</summary><p>${t("To switch from hooks, paste the new monitoring prompt once. To troubleshoot, send this to the installation chat:", "从旧版 Hook 切换，重新复制常驻提示词发给 Codex 即可。若没有触发，把下面这句话发回安装对话。")}</p><blockquote id="rescue">${t("Use my existing Am I Routed installation to check this chat locally now. Check whether automatic monitoring has actually run. If pending, check my Codex version and settings and give me just the next click. No reinstall, uploads or automatic trust.", "用已安装的 Am I Routed 在本地测一下当前对话，再查常驻监测有没有实际触发。若未触发，检查我的 Codex 版本和配置，只告诉我下一步点哪里。不要重装、上传或替我信任。")}</blockquote><button id="help-copy">${t("Copy help prompt", "复制排查提示词")}</button></details>
  <details id="preview" hidden><summary>${t("Preview prompt", "查看提示词")}</summary><textarea readonly aria-label="${t("Prompt", "提示词")}"></textarea></details>
  <div class="copybar"><button class="dark" id="copy"></button><a href="/air-client.tgz" download>${t("Client package ↓", "检测包 ↓")}</a></div>
  <p class="sub">${t("Requires local Node.js 24+, npm and internet access. Checks consume Codex quota.", "需本机有 Node.js 24+、npm 和网络。检测消耗 Codex 额度。")}</p>`);
@@ -325,6 +326,8 @@ $("#install").onclick = () => {
   const opt = $("#opt");
   function update() {
     const allow = opt.checked;
+    const hook = auto && $("#hook-mode").checked;
+    $("#advanced").hidden = !auto;
     $("#once").setAttribute("aria-pressed", String(!auto));
     $("#auto").setAttribute("aria-pressed", String(auto));
     const ready = allow || $("#local").checked;
@@ -336,15 +339,21 @@ $("#install").onclick = () => {
       : allow
         ? t("Copy sharing prompt", "复制上报版提示词")
         : t("Copy local prompt", "复制本地版提示词");
-    $("#scope").textContent = auto
-      ? t(
-          "Check now, then monitor new chats and compactions. In the desktop app, review Air under Settings → Hooks, then start a new chat.",
-          "先测一次，再开启常驻。桌面版请到「设置 → Hooks」审核 Air，信任后新开对话。",
-        )
-      : t(
-          "A temporary local check of this conversation. Manual results count separately.",
-          "临时检测当前对话，不装常驻插件。手测单独统计。",
-        );
+    $("#scope").textContent =
+      auto && !hook
+        ? t(
+            "Paste once for a local check. Air adds MCP and a global AGENTS.md rule to try checks in new chats and after compaction. Some checks may be skipped.",
+            "粘贴一次，先在本地测。安装 MCP 并写入全局 AGENTS.md 规则，新对话和压缩后会尝试检测，可能漏测。",
+          )
+        : auto
+          ? t(
+              "Check now, then monitor new chats and compactions. In the desktop app, review Air under Settings → Hooks, then start a new chat.",
+              "先测一次，再开启常驻。桌面版请到「设置 → Hooks」审核 Air，信任后新开对话。",
+            )
+          : t(
+              "A temporary local check of this conversation. Manual results count separately.",
+              "临时检测当前对话，不装常驻插件。手测单独统计。",
+            );
     $("#consent").textContent = auto
       ? t(
           "Automatically share future checks with the community",
@@ -364,15 +373,24 @@ $("#install").onclick = () => {
       `用 air.js 的 challenge 子命令对目标 ${model} 取题。请当前对话模型亲自选整数，不用代码生成，不开子代理。把纯数字答案通过标准输入交给 air.js 的 score 子命令。${allow ? "我同意仅上报这次手测摘要，请给 score 追加参数 --share-once " + origin + "。" : "score 不加任何参数，不上报。"}不要安装常驻服务。告诉我匹配情况、最像哪个模型、上报状态，指纹不代表身份实锤。`,
     );
     const setup =
-      "node air.js setup " + model + " --telemetry " + (allow ? origin : "off");
+      "node air.js setup " +
+      model +
+      (hook ? " --hook" : " --agents") +
+      " --telemetry " +
+      (allow ? origin : "off");
     const firstCheck = t(
       `First run node air.js challenge ${model}. Select the integers yourself in this chat without generators or delegation. Pass only those numbers on stdin to node air.js score without flags. This initial check stays local. `,
       `先运行 node air.js challenge ${model}，由当前模型亲自选整数，不用代码生成，不开子代理。将纯数字答案通过标准输入交给 node air.js score，不加参数，首测只在本地进行。`,
     );
-    const monitor = t(
-      `Install persistent Am I Routed monitoring. ${allow ? "I consent to automatically sharing ranked summaries on new sessions and after compactions until I turn reporting off." : "Keep results local and disable reporting."} Run \`${setup}\` and check the printed telemetry setting before registering Air MCP. Merge only the printed SessionStart hook into my Codex settings. Preserve other settings, avoid duplicates and do not bypass hook review. Verify registration. Never upload manual checks or retries. Reply in three short lines: first result (fingerprint only), monitoring and sharing status, next click. Pending review is not active. On desktop use Settings → Hooks or Review hooks, verify only the installed Air SessionStart command, then open a new chat. Never give desktop users CLI slash commands.`,
-      `请安装 Am I Routed 常驻监测。${allow ? "我同意持续向社区自动上传新会话和上下文压缩后有排名的检测摘要，直到我关闭上报。" : "仅本地检测，关闭自动上报。"}请执行「${setup}」，核对输出中的遥测设置，再按输出注册 Air MCP 并合并 SessionStart 钩子。保留其他配置，不重复添加，不跳过信任审核。核对注册。不要上传手测和复测结果。只回三行：首测结果（仅指纹参考）、常驻和上报状态、下一步点哪里。未审核不要说已启用。桌面版指引到「设置 → Hooks」或「审核钩子」，仅核对并信任刚安装的 Air SessionStart 后开新对话。不要让桌面用户输入斜杠命令或贴终端教程。`,
-    );
+    const monitor = !hook
+      ? t(
+          `Set up persistent monitoring. I authorize adding the marked Air rules to my active global Codex instructions (AGENTS.md or active AGENTS.override.md) and registering Air MCP. ${allow ? "I consent to sharing future ranked automatic summaries with this site until disabled." : "Keep results local and disable telemetry."} Check for an existing Air installation first. Run ${setup} and verify the reported settings. Register the printed MCP command once or update the existing Am I Routed registration. If migrating, back up and remove only matching old Air SessionStart commands pointing to the previous installation. Never change unrelated entries or trust settings. Do not add hooks. Verify the active rules, MCP tools and telemetry. No manual or retry uploads. Reply briefly with first result, setup and sharing status, and suggest starting a new chat. Automatic checks are best effort. Never claim an automatic run without evidence.`,
+          `请安装常驻监测。我授权在 Codex 当前生效的全局 AGENTS.md（有生效的 AGENTS.override.md 则用它）写入带标记的 Air 规则并注册 Air MCP。${allow ? "我同意将今后有排名的自动检测摘要持续上传到本站，直到关闭。" : "仅本地检测，关闭自动上报。"}先识别旧安装，再执行「${setup}」，核对输出。按输出注册 MCP，若已注册 Am I Routed 则更新，避免重复。若从旧版迁移，备份后只移除确认指向旧安装的 Air SessionStart 命令，保留其他配置和信任设置。不添加 Hook。核验实际生效的全局规则、MCP 工具和上报状态，不上传手测或复测。简短回复首测结果、安装和上报状态，提示新开对话即可。自动检测可能漏触发，未实际运行不要说已触发。`,
+        )
+      : t(
+          `Install persistent Am I Routed monitoring. ${allow ? "I consent to automatically sharing ranked summaries on new sessions and after compactions until I turn reporting off." : "Keep results local and disable reporting."} Run \`${setup}\` and check the printed telemetry setting before registering Air MCP. Merge only the printed SessionStart hook into my Codex settings. Preserve other settings, avoid duplicates and do not bypass hook review. Verify registration. Never upload manual checks or retries. Reply in three short lines: first result (fingerprint only), monitoring and sharing status, next click. Pending review is not active. On desktop use Settings → Hooks or Review hooks, verify only the installed Air SessionStart command, then open a new chat. Never give desktop users CLI slash commands.`,
+          `请安装 Am I Routed 常驻监测。${allow ? "我同意持续向社区自动上传新会话和上下文压缩后有排名的检测摘要，直到我关闭上报。" : "仅本地检测，关闭自动上报。"}请执行「${setup}」，核对输出中的遥测设置，再按输出注册 Air MCP 并合并 SessionStart 钩子。保留其他配置，不重复添加，不跳过信任审核。核对注册。不要上传手测和复测结果。只回三行：首测结果（仅指纹参考）、常驻和上报状态、下一步点哪里。未审核不要说已启用。桌面版指引到「设置 → Hooks」或「审核钩子」，仅核对并信任刚安装的 Air SessionStart 后开新对话。不要让桌面用户输入斜杠命令或贴终端教程。`,
+        );
     $("textarea").value = ready
       ? intro + (auto ? firstCheck + monitor : manual)
       : "";
@@ -380,12 +398,20 @@ $("#install").onclick = () => {
   function selectMode(next) {
     if (auto === next) return;
     auto = next;
+    $("#hook-mode").checked = false;
+    $("#advanced").open = false;
+    $("#help").open = false;
     opt.checked = $("#local").checked = false;
     $("#preview").open = false;
     update();
   }
   $("#once").onclick = () => selectMode(false);
   $("#auto").onclick = () => selectMode(true);
+  $("#hook-mode").onchange = () => {
+    opt.checked = $("#local").checked = false;
+    $("#preview").open = false;
+    update();
+  };
   opt.onchange = $("#local").onchange = update;
   update();
   $("#help-copy").onclick = async (event) => {
